@@ -51,7 +51,12 @@ Operated by 1Flow, Inc. Support: support@blinkvm.dev.
 
 BlinkVM uses its GitHub App permissions to register a just-in-time runner for each job that requests a `blink*` label and to report job status. It acts only on the repositories you choose at install time.
 
-> Before submitting, list the app's exact permissions from its settings page here, one line each with the reason, so the text matches what GitHub shows during install.
+- **Repository > Actions: Read** reads the workflow runs and jobs that wait for a `blink*` runner, so BlinkVM starts one machine per queued job and stops when the job ends.
+- **Repository > Administration: Read and write** registers and removes a just-in-time self-hosted runner on a repository owned by a personal account, which GitHub reserves to this permission.
+- **Repository > Issues: Read and write** opens one "runners cannot start machines" issue in a repository whose jobs cannot get a machine, and closes it once a machine starts again.
+- **Repository > Metadata: Read** is required by GitHub for every app and lists the repositories you selected.
+- **Organization > Self-hosted runners: Read and write** registers and removes a just-in-time runner for a repository owned by an organization.
+- **Webhook event: Workflow job** tells BlinkVM when a job is queued, starts or finishes.
 
 ## Screenshots (1280x800 PNG, up to 5, in this order)
 

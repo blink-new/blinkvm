@@ -22,6 +22,8 @@ jobs:
         with:
           go-version: ${{ matrix.go-version }}
           cache: true
+          # This module has no dependencies, so there is no go.sum; key the cache on go.mod instead.
+          cache-dependency-path: go.mod
 
       - run: go test -race -count=1 ./...
       - run: go vet ./...
