@@ -1,0 +1,31 @@
+# Guide: https://blinkvm.dev/guides/python-uv-pytest/
+name: Python CI with uv and pytest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # 2 vCPU, $0.002/min. pytest -n auto spreads tests across every vCPU, so larger suites gain from blink-4vcpu.
+    runs-on: blink
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - run: uv sync --frozen --all-extras
+      - run: uv run pytest -n auto

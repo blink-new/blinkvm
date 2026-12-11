@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.blink-new/blinkvm",
+  "title": "BlinkVM: faster, cheaper GitHub Actions runners",
+  "description": "Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.",
+  "version": "0.1.0",
+  "websiteUrl": "https://blinkvm.dev/agents/",
+  "repository": {
+    "url": "https://github.com/blink-new/blinkvm-agent-kit",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@blinkvm/mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BLINKVM_TOKEN",
+          "description": "Optional BlinkVM API token for blinkvm_status. Created by blinkvm_signup and blinkvm_verify if not set.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "BLINKVM_API_URL",
+          "description": "Optional API origin. Defaults to https://api.blinkvm.dev.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "https://api.blinkvm.dev"
+        }
+      ]
+    }
+  ]
+}

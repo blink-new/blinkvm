@@ -1,0 +1,13 @@
+{
+  "name": "blinkvm-example-monorepo",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "turbo": "2.11.14"
+  }
+}

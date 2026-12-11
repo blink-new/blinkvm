@@ -1,0 +1,144 @@
+# Reusable head-to-head race: the same commands on a BlinkVM runner and a GitHub-hosted runner.
+# Call it from your own repository (see benchmarks/README.md):
+#
+#   jobs:
+#     bench:
+#       uses: blink-new/blinkvm-agent-kit/.github/workflows/bench.yml@main
+#       permissions: { contents: read, actions: read }
+#       with:
+#         run: |
+#           npm ci
+#           npm test
+#
+# Requirements: the BlinkVM GitHub App installed on the calling repository, and BlinkVM credit.
+name: BlinkVM bench
+
+on:
+  workflow_call:
+    inputs:
+      run:
+        description: Shell commands to time on both runners (your build and test).
+        required: true
+        type: string
+      blink-label:
+        description: BlinkVM runner label.
+        required: false
+        type: string
+        default: blink-4vcpu
+      baseline-label:
+        description: GitHub-hosted runner label to compare against.
+        required: false
+        type: string
+        default: ubuntu-latest
+      blink-price-per-minute:
+        description: BlinkVM USD per minute for blink-label, billed per second.
+        required: false
+        type: string
+        default: "0.004"
+      baseline-price-per-minute:
+        description: GitHub-hosted USD per minute for baseline-label, rounded up to whole minutes per job.
+        required: false
+        type: string
+        default: "0.006"
+      working-directory:
+        description: Directory to run the commands in.
+        required: false
+        type: string
+        default: "."
+      timeout-minutes:
+        description: Per-job timeout.
+        required: false
+        type: number
+        default: 60
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  race:
+    name: race (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ["${{ inputs.blink-label }}", "${{ inputs.baseline-label }}"]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner facts
+        shell: bash
+        run: |
+          echo "label=${{ matrix.runner }} nproc=$(nproc) mem=$(free -g | awk '/Mem:/{print $2}')G"
+          grep -m1 'model name' /proc/cpuinfo || true
+          . /etc/os-release && echo "os=$PRETTY_NAME"
+
+      - name: Run commands
+        shell: bash
+        env:
+          BENCH_RUN: ${{ inputs.run }}
+        run: |
+          SECONDS=0
+          bash -eo pipefail -c "$BENCH_RUN"
+          echo "command seconds: $SECONDS"
+
+  summary:
+    name: summary
+    needs: race
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare runners
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          BLINK_LABEL: ${{ inputs.blink-label }}
+          BASE_LABEL: ${{ inputs.baseline-label }}
+          BLINK_PRICE: ${{ inputs.blink-price-per-minute }}
+          BASE_PRICE: ${{ inputs.baseline-price-per-minute }}
+        run: |
+          gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
+          python3 - <<'PY'
+          import json, math, os
+          from datetime import datetime
+
+          def ts(s):
+              return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+          jobs = json.load(open("jobs.json"))["jobs"]
+          rows = {}
+          for label, price, rounding in (
+              (os.environ["BLINK_LABEL"], float(os.environ["BLINK_PRICE"]), "second"),
+              (os.environ["BASE_LABEL"], float(os.environ["BASE_PRICE"]), "minute"),
+          ):
+              j = next((j for j in jobs if j["name"].endswith(f"race ({label})")), None)
+              if not j or not j.get("started_at") or not j.get("completed_at"):
+                  rows[label] = None
+                  continue
+              queue = (ts(j["started_at"]) - ts(j["created_at"])).total_seconds()
+              run = (ts(j["completed_at"]) - ts(j["started_at"])).total_seconds()
+              minutes = run / 60 if rounding == "second" else math.ceil(run / 60)
+              rows[label] = dict(conclusion=j["conclusion"], queue=queue, run=run, wall=queue + run, cost=minutes * price, price=price, rounding=rounding)
+
+          b, g = rows[os.environ["BLINK_LABEL"]], rows[os.environ["BASE_LABEL"]]
+          out = ["## BlinkVM bench", "", "| Runner | Result | Queue | Run | Wall | Cost (billing) |", "| --- | --- | ---: | ---: | ---: | ---: |"]
+          for label, r in rows.items():
+              if r is None:
+                  out.append(f"| `{label}` | did not finish | | | | |")
+              else:
+                  out.append(f"| `{label}` | {r['conclusion']} | {r['queue']:.0f} s | {r['run']:.0f} s | {r['wall']:.0f} s | ${r['cost']:.4f} (${r['price']}/min, per {r['rounding']}) |")
+          if b and g and b["wall"] > 0 and g["cost"] > 0:
+              out += ["", f"**{os.environ['BLINK_LABEL']} wall time: {g['wall'] / b['wall']:.2f}x the speed of {os.environ['BASE_LABEL']}. Cost: {100 * (1 - b['cost'] / g['cost']):.1f}% lower.**"]
+              out += ["", "One run is noisy. Run the workflow 3 or more times and compare medians. Published 21-repo results: https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks"]
+          text = "\n".join(out) + "\n"
+          print(text)
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(text)
+          PY

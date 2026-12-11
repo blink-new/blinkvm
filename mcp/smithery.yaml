@@ -1,0 +1,23 @@
+# Smithery configuration: https://smithery.ai/docs/build/project-config
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      blinkvmToken:
+        type: string
+        description: Optional BlinkVM API token for blinkvm_status. Leave empty to sign up through blinkvm_signup and blinkvm_verify.
+      blinkvmApiUrl:
+        type: string
+        default: https://api.blinkvm.dev
+        description: API origin. Must be https.
+  commandFunction: |-
+    (config) => ({
+      command: "npx",
+      args: ["-y", "@blinkvm/mcp"],
+      env: {
+        ...(config.blinkvmToken ? { BLINKVM_TOKEN: config.blinkvmToken } : {}),
+        ...(config.blinkvmApiUrl ? { BLINKVM_API_URL: config.blinkvmApiUrl } : {})
+      }
+    })
+  exampleConfig: {}

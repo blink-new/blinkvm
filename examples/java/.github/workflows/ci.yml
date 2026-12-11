@@ -1,0 +1,23 @@
+# Guide: https://blinkvm.dev/guides/java-gradle-maven/
+name: Java Maven CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  maven-test:
+    # 2 vCPU, $0.002/min. Long Maven or Gradle builds gain from blink-4vcpu ($0.004/min).
+    runs-on: blink
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - run: mvn -B test

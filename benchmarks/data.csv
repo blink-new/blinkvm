@@ -1,0 +1,22 @@
+name,upstream,kind,commit,workflows,jobs,result,blinkWallSeconds,githubWallSeconds,wallSpeedup,blinkRunSeconds,githubRunSeconds,runSpeedup,blinkQueueMedianSeconds,githubQueueMedianSeconds,blinkCostUsd,githubCostUsd,note
+vue-core,vuejs/core,pnpm monorepo with browser e2e,5cef53d1a8de26cde91e4d2ee0ac26104875679e,ci.yml,3,pass,112,121,1.08,178,292,1.64,20,2,0.0119,0.036,
+excalidraw,excalidraw/excalidraw,"React app, Yarn, Vitest",c22fb7990998bc16cc5643b5e91f071032e25fb2,test.yml,1,pass,235,606,2.58,209,601,2.88,26,4,0.0139,0.066,
+flask,pallets/flask,"Python library, uv and tox",49943b5a94413a530761350f04e896f76e8d620e,tests.yaml,10,pass,49,50,1.02,160,221,1.38,20,2,0.0107,0.06,
+black,psf/black,Python tool,1ffeb279aa37a737e8dd976e1b7f9b09f144821c,test.yml,7,pass,110,185,1.68,472,843,1.79,19,2,0.0315,0.102,
+httpx,encode/httpx,Python library,e347fb5e93b91f7cf63a575f595f33db8d90fe20,test-suite.yml,5,pass,67,65,0.97,208,234,1.12,21,2,0.0139,0.03,
+django,django/django,Python web framework with databases,2f9b2a6bb04f93e9226d9ebed80da19745049551,tests.yml,3,pass,254,626,2.46,272,668,2.46,19,1,0.0181,0.078,
+huggingface-hub,huggingface/huggingface_hub,Python ML library,560855f40fe1b0106ce3e6034d632a255d44da63,python-tests.yml,12,pass,155,148,0.95,785,1111,1.42,27.5,2,0.0523,0.15,Original build-ubuntu job targeted custom group aws-general-8-plus; mapped to blink-4vcpu on Blink and ubuntu-latest on GitHub.
+cobra,spf13/cobra,Go library,adbc8813901bba65827259daa8e22ff94ec1f30e,test.yml,10,pass,42,49,1.17,126,323,2.56,24,2,0.0084,0.06,
+caddy,caddyserver/caddy,Go server,23ef0d17ecbf79da414e48e2918886d4d1356d34,ci.yml,1,pass,232,458,1.97,215,455,2.12,17,2,0.0143,0.048,
+echo,labstack/echo,Go web framework,59aacddc4a13904b8a80a76f1ec838c495b5feca,ci.yml,3,pass,58,86,1.48,112,207,1.85,19,2,0.0075,0.03,
+whoami,traefik/whoami,Go service with Docker,1ce75d01b6978863647da42557a707a479da3a51,ci.yml,1,fail-both,84,64,0.76,48,62,1.29,35,2,0.0032,0.012,Fails identically on both (upstream pinned golangci-lint vs Go 1.27).
+ripgrep,BurntSushi/ripgrep,"Rust CLI, cross-compiling",3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f,ci.yml,19,pass,355,363,1.02,2248,3082,1.37,27,2,0.1499,0.372,
+petclinic,spring-projects/spring-petclinic,"Java, Maven and Gradle",1a87d2987d2cb7bd4247859db286b068cad1c40c,maven-build.yml;gradle-build.yml,2,pass,150,233,1.55,208,390,1.88,13.5,2,0.0139,0.042,
+gson,google/gson,"Java library, Maven",e5ab9264f801b68c775091be52fe76fd5b5f7511,build.yml,9,pass,129,275,2.13,640,1314,2.05,20,2,0.0427,0.162,
+commons-lang,apache/commons-lang,"Java library, long Maven build",13c0db5420d65ada9d4aa692cc25283b97e36467,maven.yml,7,pass,244,462,1.89,1379,2378,1.72,18,2,0.0919,0.258,"Workflow passed on both sides; experimental continue-on-error job build (28-ea, true, ubuntu-latest) failed identically on both (201 s vs 406 s)."
+fluentvalidation,FluentValidation/FluentValidation,.NET library,5903fa65863ec66dabf10646b9c09b33130a03e8,ci.yml,1,pass,69,125,1.81,50,122,2.44,18,2,0.0033,0.018,
+cleanarchitecture,ardalis/CleanArchitecture,.NET solution template,6266ebcf62cb209795d39dd3101d5dd0d3c686ff,cross-platform-build-test.yml,2,pass,113,152,1.35,156,252,1.62,13.5,2,0.0104,0.03,
+eshop,dotnet/eShop,.NET services with Playwright,f75cb1d7f56b6a65dbe0eb578a3e8317a542d6bd,pr-validation.yml;playwright.yml,2,pass,128,215,1.68,185,404,2.18,18,2,0.0123,0.048,
+jekyll,jekyll/jekyll,Ruby,78aac81e69c2ac651d1d1936572557759f1b51f6,ci.yml,5,fail-both,217,262,1.21,266,362,1.36,19,1,0.0177,0.054,"3 of 5 jobs failed identically on both sides: Unit Test with JRuby (JRuby 9.4.8.0), Smoke Test with JRuby (JRuby 9.4.8.0), and Run Tests (Ruby 3.4 on Linux)."
+phoenix,phoenixframework/phoenix,Elixir with Postgres,bbbf31dda6cfb08c8e776d1e99a3985d891c7e20,ci.yml,16,fail-workflow-match,219,420,1.92,1243,2693,2.17,23,2,0.0829,0.318,"GitHub ran ubuntu-24.04 (still 2-core, $0.006/min). Both finished 13 pass, 1 fail, 2 fail-fast cancelled, on different matrix legs: Blink (Ubuntu 26.04) failed Elixir 1.15.8 / OTP 25.3.2.21 at 6 s; GitHub (Ubuntu 24.04) failed Elixir 1.20.5 / OTP 29.1.2 at 60 s. Wall time on both sides was set by the passing integration test [postgresql] (Elixir 1.18.4 / OTP 27.3.4.3) job (162 s run vs 399 s run)."
+compose-samples,android/compose-samples,"Android, Gradle",924e1b5587f54f1a8b48c39aee0f30c2f503f97d,Jetsnack.yaml,1,pass,256,387,1.51,235,384,1.63,20,2,0.0157,0.042,Passes on blink-4vcpu because hosted 4-vCPU x64 exposes /dev/kvm.

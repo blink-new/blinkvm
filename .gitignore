@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+target/
+build/
+.gradle/
+__pycache__/
+.venv/
+*.pyc
+.turbo/

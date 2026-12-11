@@ -1,0 +1,13 @@
+{
+  "name": "@example/math",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "lint": "node --check src/index.js",
+    "typecheck": "node --check src/index.js",
+    "test": "node --test \"src/**/*.test.js\""
+  }
+}

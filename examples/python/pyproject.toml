@@ -1,0 +1,16 @@
+[project]
+name = "blinkvm-example-python"
+version = "1.0.0"
+description = "Tiny Python project for the BlinkVM GitHub Actions example."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-xdist>=3"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blinkvm_example"]

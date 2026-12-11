@@ -1,0 +1,61 @@
+{
+  "name": "@blinkvm/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for BlinkVM: faster, cheaper hosted GitHub Actions runners. Prices, savings estimates, signup, and a safe runs-on switch preview for coding agents.",
+  "mcpName": "io.github.blink-new/blinkvm",
+  "license": "MIT",
+  "author": "1Flow, Inc. <support@blinkvm.dev>",
+  "homepage": "https://blinkvm.dev/agents/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blink-new/blinkvm-agent-kit.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/blink-new/blinkvm-agent-kit/issues",
+    "email": "support@blinkvm.dev"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "github-actions",
+    "ci",
+    "runners",
+    "self-hosted-runners",
+    "blinkvm",
+    "devops"
+  ],
+  "type": "module",
+  "bin": {
+    "blinkvm-mcp": "dist/index.js"
+  },
+  "main": "dist/server.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && chmod +x dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.9.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

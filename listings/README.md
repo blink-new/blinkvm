@@ -1,0 +1,31 @@
+# Listings
+
+Ready-to-submit text for each directory. Nothing here has been submitted. Submit only after the GitHub repository `blink-new/blinkvm-agent-kit` is public and `@blinkvm/mcp@0.1.0` is on npm, because every directory checks one or both.
+
+| Directory | File | How it is submitted |
+| --- | --- | --- |
+| Official MCP registry (registry.modelcontextprotocol.io) | [mcp-registry.md](mcp-registry.md) | `mcp-publisher publish` with [../mcp/server.json](../mcp/server.json) |
+| Smithery | [smithery.md](smithery.md) | Connect the GitHub repository at smithery.ai/new; reads [../mcp/smithery.yaml](../mcp/smithery.yaml) |
+| Glama | [glama.md](glama.md) | Add server form at glama.ai/mcp/servers; [glama.json](glama.json) goes at the repository root |
+| mcp.so | [mcp-so.md](mcp-so.md) | Submit form at mcp.so/submit |
+| PulseMCP | [pulsemcp.md](pulsemcp.md) | Submit form at pulsemcp.com/submit (also ingests the official registry) |
+| awesome-mcp-servers | [awesome-mcp-servers.md](awesome-mcp-servers.md) | Pull request to punkpeye/awesome-mcp-servers |
+| GitHub Marketplace (GitHub App `odr-hosted-runners`) | [github-marketplace.md](github-marketplace.md) | App settings, then Marketplace listing draft |
+
+Shared facts every listing uses (keep them identical):
+
+- **Name:** BlinkVM
+- **One line:** Faster, cheaper GitHub Actions runners. Change one `runs-on:` line.
+- **Evidence:** `blink-4vcpu` ($0.004/min) finished 1.63x faster at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core.
+- **Live scope:** Linux x64 and arm64, 2 to 16 vCPU. GPU, Windows, and 32 or 64 vCPU are not yet enabled. macOS is waitlist only. No hosted S3 cache yet.
+- **Operator:** 1Flow, Inc.
+- **Website:** https://blinkvm.dev
+- **Agents page:** https://blinkvm.dev/agents/
+- **Repository:** https://github.com/blink-new/blinkvm-agent-kit
+- **npm:** https://www.npmjs.com/package/@blinkvm/mcp
+- **Support:** support@blinkvm.dev
+- **Privacy:** https://blinkvm.dev/privacy/
+- **Terms:** https://blinkvm.dev/terms/
+- **Logo:** https://blinkvm.dev/brand/app-icon.png
+- **Social image:** https://blinkvm.dev/og.png
+- **License:** MIT

@@ -1,0 +1,25 @@
+# Guide: https://blinkvm.dev/guides/rust-cargo/
+name: Rust Cargo CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check-and-test:
+    # 2 vCPU, $0.002/min. Compilation scales with cores: large workspaces gain from blink-8vcpu ($0.0073/min).
+    runs-on: blink
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo test --all-features --locked

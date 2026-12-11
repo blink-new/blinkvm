@@ -1,0 +1,11 @@
+{
+  "name": "blinkvm-example-node",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "lint": "node --check src/slug.js && node --check test/slug.test.js",
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}

@@ -1,0 +1,26 @@
+# Guide: https://blinkvm.dev/guides/node-pnpm-bun/
+name: Node.js CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # 2 vCPU, $0.002/min. For type-checking, Vitest, Jest, or Next.js builds use blink-4vcpu ($0.004/min).
+    runs-on: blink
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
