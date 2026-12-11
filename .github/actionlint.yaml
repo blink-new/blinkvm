@@ -1,0 +1,11 @@
+# BlinkVM runner labels, so actionlint accepts `runs-on: blink` in the examples.
+self-hosted-runner:
+  labels:
+    - blink
+    - blink-4vcpu
+    - blink-8vcpu
+    - blink-16vcpu
+    - blink-arm64
+    - blink-arm64-4vcpu
+    - blink-arm64-8vcpu
+    - blink-arm64-16vcpu
