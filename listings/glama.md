@@ -2,7 +2,7 @@
 
 Glama indexes MCP servers from GitHub and runs a build check. Submit at https://glama.ai/mcp/servers with "Add server" and the repository URL `https://github.com/blink-new/blinkvm`.
 
-To claim the listing, copy [glama.json](glama.json) to the repository root (Glama reads it from there) and list the GitHub usernames of maintainers in it. Replace `REPLACE_WITH_GITHUB_USERNAME` before committing.
+To claim the listing, copy [glama.json](glama.json) to the repository root (Glama reads it from there) and list the GitHub usernames of maintainers in it.
 
 ## Fields
 
