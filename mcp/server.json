@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "websiteUrl": "https://blinkvm.dev/agents/",
   "repository": {
-    "url": "https://github.com/blink-new/blinkvm-agent-kit",
+    "url": "https://github.com/blink-new/blinkvm",
     "source": "github",
     "subfolder": "mcp"
   },
@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "@blinkvm/mcp",
+      "identifier": "@blinkdotnew/blinkvm-mcp",
       "version": "0.1.0",
       "runtimeHint": "npx",
       "transport": {

@@ -1,6 +1,6 @@
 # Listings
 
-Ready-to-submit text for each directory. Nothing here has been submitted. Submit only after the GitHub repository `blink-new/blinkvm-agent-kit` is public and `@blinkvm/mcp@0.1.0` is on npm, because every directory checks one or both.
+Ready-to-submit text for each directory. Nothing here has been submitted. Submit only after the GitHub repository `blink-new/blinkvm` is public and `@blinkdotnew/blinkvm-mcp@0.1.0` is on npm, because every directory checks one or both.
 
 | Directory | File | How it is submitted |
 | --- | --- | --- |
@@ -21,8 +21,8 @@ Shared facts every listing uses (keep them identical):
 - **Operator:** 1Flow, Inc.
 - **Website:** https://blinkvm.dev
 - **Agents page:** https://blinkvm.dev/agents/
-- **Repository:** https://github.com/blink-new/blinkvm-agent-kit
-- **npm:** https://www.npmjs.com/package/@blinkvm/mcp
+- **Repository:** https://github.com/blink-new/blinkvm
+- **npm:** https://www.npmjs.com/package/@blinkdotnew/blinkvm-mcp
 - **Support:** support@blinkvm.dev
 - **Privacy:** https://blinkvm.dev/privacy/
 - **Terms:** https://blinkvm.dev/terms/

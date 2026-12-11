@@ -1,8 +1,8 @@
-# @blinkvm/mcp
+# @blinkdotnew/blinkvm-mcp
 
 MCP server that lets coding agents make GitHub Actions faster and cheaper with [BlinkVM](https://blinkvm.dev) hosted runners.
 
-**Evidence:** `blink-4vcpu` ($0.004/min) finished **1.63x faster** at **69% lower cost** than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is **67% cheaper per minute** than GitHub-hosted 2-core. Data and method: [benchmarks/](https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks).
+**Evidence:** `blink-4vcpu` ($0.004/min) finished **1.63x faster** at **69% lower cost** than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is **67% cheaper per minute** than GitHub-hosted 2-core. Data and method: [benchmarks/](https://github.com/blink-new/blinkvm/tree/main/benchmarks).
 
 The server is a thin client for the public API at `https://api.blinkvm.dev`. It never edits files; the workflow tool only returns a diff for the user to approve.
 
@@ -35,12 +35,12 @@ Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubun
 
 ## Install
 
-The server runs over stdio with `npx -y @blinkvm/mcp`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
+The server runs over stdio with `npx -y @blinkdotnew/blinkvm-mcp`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
 
 ### Claude Code
 
 ```sh
-claude mcp add blinkvm -- npx -y @blinkvm/mcp
+claude mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
 ```
 
 ### Claude Desktop
@@ -52,7 +52,7 @@ Add to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claud
   "mcpServers": {
     "blinkvm": {
       "command": "npx",
-      "args": ["-y", "@blinkvm/mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
     }
   }
 }
@@ -67,7 +67,7 @@ Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
   "mcpServers": {
     "blinkvm": {
       "command": "npx",
-      "args": ["-y", "@blinkvm/mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
     }
   }
 }
@@ -76,7 +76,7 @@ Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
 ### Codex CLI
 
 ```sh
-codex mcp add blinkvm -- npx -y @blinkvm/mcp
+codex mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
 ```
 
 Or add to `~/.codex/config.toml`:
@@ -84,13 +84,13 @@ Or add to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.blinkvm]
 command = "npx"
-args = ["-y", "@blinkvm/mcp"]
+args = ["-y", "@blinkdotnew/blinkvm-mcp"]
 ```
 
 ### Gemini CLI
 
 ```sh
-gemini mcp add blinkvm npx -y @blinkvm/mcp
+gemini mcp add blinkvm npx -y @blinkdotnew/blinkvm-mcp
 ```
 
 Or add to `~/.gemini/settings.json`:
@@ -100,7 +100,7 @@ Or add to `~/.gemini/settings.json`:
   "mcpServers": {
     "blinkvm": {
       "command": "npx",
-      "args": ["-y", "@blinkvm/mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
     }
   }
 }
@@ -109,7 +109,7 @@ Or add to `~/.gemini/settings.json`:
 ### VS Code (GitHub Copilot agent mode)
 
 ```sh
-code --add-mcp '{"name":"blinkvm","command":"npx","args":["-y","@blinkvm/mcp"]}'
+code --add-mcp '{"name":"blinkvm","command":"npx","args":["-y","@blinkdotnew/blinkvm-mcp"]}'
 ```
 
 Or add to `.vscode/mcp.json`:
@@ -120,7 +120,7 @@ Or add to `.vscode/mcp.json`:
     "blinkvm": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@blinkvm/mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
     }
   }
 }

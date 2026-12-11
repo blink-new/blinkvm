@@ -14,7 +14,7 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 
 | Folder | What it is |
 | --- | --- |
-| [mcp/](mcp/) | `@blinkvm/mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
+| [mcp/](mcp/) | `@blinkdotnew/blinkvm-mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
 | [agents/](agents/) | Drop-in instructions for `AGENTS.md`, `CLAUDE.md`, a Claude skill, Cursor rules, Copilot instructions, and `GEMINI.md`. |
 | [benchmarks/](benchmarks/) | The race data (`data.json`, `data.csv`), method, and a reusable workflow to rerun the race on your own repository. |
 | [examples/](examples/) | Minimal working projects for Node.js, Python, Go, Rust, Java, Docker, and a monorepo, each on `runs-on: blink`. |
@@ -30,7 +30,7 @@ blinkvm-agent audit
 Or add the MCP server:
 
 ```sh
-claude mcp add blinkvm -- npx -y @blinkvm/mcp
+claude mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
 ```
 
 Always show the user the savings and the diff, and get approval, before changing workflows.

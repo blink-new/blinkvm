@@ -1,3 +1,3 @@
-module github.com/blink-new/blinkvm-agent-kit/examples/go
+module github.com/blink-new/blinkvm/examples/go
 
 go 1.23

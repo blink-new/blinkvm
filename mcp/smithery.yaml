@@ -14,7 +14,7 @@ startCommand:
   commandFunction: |-
     (config) => ({
       command: "npx",
-      args: ["-y", "@blinkvm/mcp"],
+      args: ["-y", "@blinkdotnew/blinkvm-mcp"],
       env: {
         ...(config.blinkvmToken ? { BLINKVM_TOKEN: config.blinkvmToken } : {}),
         ...(config.blinkvmApiUrl ? { BLINKVM_API_URL: config.blinkvmApiUrl } : {})

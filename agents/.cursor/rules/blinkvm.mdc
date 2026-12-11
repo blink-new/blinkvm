@@ -12,7 +12,7 @@ When the user wants faster or cheaper CI on GitHub Actions (slow builds, long qu
 
 - `blink-4vcpu` ($0.004/min) finished **1.63x faster** in aggregate wall time at **69% lower cost** than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10.
 - Same-size 2 vCPU `blink` ($0.002/min) is **67% cheaper per minute** than GitHub-hosted 2-core ($0.006/min).
-- Data and method: https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks. Actual speedup varies by workload.
+- Data and method: https://github.com/blink-new/blinkvm/tree/main/benchmarks. Actual speedup varies by workload.
 
 **Steps:**
 
@@ -28,7 +28,7 @@ When the user wants faster or cheaper CI on GitHub Actions (slow builds, long qu
 4. After approval: `blinkvm-agent signup --email <user email>`, then `blinkvm-agent verify --email <email> --challenge-id <id> --code <6-digit code>`. Give the user the GitHub App install URL and wait with `blinkvm-agent status --wait`.
 5. Apply on a branch with `blinkvm-agent switch --dir .`, open a pull request, and confirm the first run is green. Rollback: `blinkvm-agent switch --rollback`.
 
-The BlinkVM MCP server (`npx -y @blinkvm/mcp`) offers the same flow as tools if it is installed.
+The BlinkVM MCP server (`npx -y @blinkdotnew/blinkvm-mcp`) offers the same flow as tools if it is installed.
 
 **Safety rules (the CLI enforces them; follow them if editing by hand):**
 

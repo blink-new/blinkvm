@@ -1,5 +1,5 @@
 {
-  "name": "@blinkvm/mcp",
+  "name": "@blinkdotnew/blinkvm-mcp",
   "version": "0.1.0",
   "description": "MCP server for BlinkVM: faster, cheaper hosted GitHub Actions runners. Prices, savings estimates, signup, and a safe runs-on switch preview for coding agents.",
   "mcpName": "io.github.blink-new/blinkvm",
@@ -8,11 +8,11 @@
   "homepage": "https://blinkvm.dev/agents/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/blink-new/blinkvm-agent-kit.git",
+    "url": "git+https://github.com/blink-new/blinkvm.git",
     "directory": "mcp"
   },
   "bugs": {
-    "url": "https://github.com/blink-new/blinkvm-agent-kit/issues",
+    "url": "https://github.com/blink-new/blinkvm/issues",
     "email": "support@blinkvm.dev"
   },
   "keywords": [

@@ -31,7 +31,7 @@ export const RUNNER_LABELS: Record<Platform, Record<Vcpus, string>> = {
 /** One-time trial credit for new accounts. */
 export const FREE_CREDIT_USD = 10;
 
-/** Published head-to-head race (https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks). */
+/** Published head-to-head race (https://github.com/blink-new/blinkvm/tree/main/benchmarks). */
 export const BENCHMARK = {
   measuredAt: "2026-12-10",
   projects: 21,

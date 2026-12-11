@@ -1,0 +1,29 @@
+# Publishes @blinkdotnew/blinkvm-mcp to npm with trusted publishing (OIDC); no npm token is stored.
+# Trigger: push a tag like mcp-v0.1.1, or run it by hand.
+name: Publish MCP server
+
+on:
+  push:
+    tags: ['mcp-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm publish --access public --provenance

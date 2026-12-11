@@ -5,7 +5,7 @@ Repository: https://github.com/punkpeye/awesome-mcp-servers. Add one line, in al
 ## Line to add
 
 ```markdown
-- [blink-new/blinkvm-agent-kit](https://github.com/blink-new/blinkvm-agent-kit) <TypeScript marker> <cloud marker> - Make GitHub Actions faster and cheaper with BlinkVM hosted runners: live prices, savings estimates from CI minutes, email-code signup, and a safe `runs-on` diff preview that refuses `pull_request_target`.
+- [blink-new/blinkvm](https://github.com/blink-new/blinkvm) <TypeScript marker> <cloud marker> - Make GitHub Actions faster and cheaper with BlinkVM hosted runners: live prices, savings estimates from CI minutes, email-code signup, and a safe `runs-on` diff preview that refuses `pull_request_target`.
 ```
 
 ## Commands
@@ -23,8 +23,8 @@ gh pr create --title "Add BlinkVM MCP server" --body-file ../listings/awesome-mc
 
 Adds BlinkVM, an MCP server that helps coding agents make GitHub Actions faster and cheaper.
 
-- Package: https://www.npmjs.com/package/@blinkvm/mcp (MIT, stdio, `npx -y @blinkvm/mcp`)
+- Package: https://www.npmjs.com/package/@blinkdotnew/blinkvm-mcp (MIT, stdio, `npx -y @blinkdotnew/blinkvm-mcp`)
 - Official MCP registry: `io.github.blink-new/blinkvm`
 - Tools: `blinkvm_pricing`, `blinkvm_estimate_savings`, `blinkvm_switch_workflows_preview`, `blinkvm_signup`, `blinkvm_verify`, `blinkvm_status`
 - The workflow tool only returns a diff; it never writes files.
-- Benchmark data behind the claims: https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks
+- Benchmark data behind the claims: https://github.com/blink-new/blinkvm/tree/main/benchmarks

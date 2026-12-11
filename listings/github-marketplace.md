@@ -30,7 +30,7 @@ BlinkVM runs your GitHub Actions jobs on hosted Linux runners. Install the app o
 runs-on: blink-4vcpu   # was ubuntu-latest
 ```
 
-**Measured, not promised.** In a head-to-head race on 21 open-source repositories (120 jobs per side, 2026-12-10), `blink-4vcpu` at $0.004/min finished 1.63x faster in aggregate wall time at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` at $0.006/min. Same-size 2 vCPU `blink` at $0.002/min is 67% cheaper per minute than GitHub-hosted 2-core. Raw data, per-repo commits, and a workflow to rerun the race on your own repositories: https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks
+**Measured, not promised.** In a head-to-head race on 21 open-source repositories (120 jobs per side, 2026-12-10), `blink-4vcpu` at $0.004/min finished 1.63x faster in aggregate wall time at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` at $0.006/min. Same-size 2 vCPU `blink` at $0.002/min is 67% cheaper per minute than GitHub-hosted 2-core. Raw data, per-repo commits, and a workflow to rerun the race on your own repositories: https://github.com/blink-new/blinkvm/tree/main/benchmarks
 
 **How billing works.** Prepaid credits, deducted per second of each job's own run time with no per-job minimum. New accounts get a one-time $10 trial credit. When credit runs out, jobs wait in the queue instead of failing.
 
@@ -43,7 +43,7 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 
 **Safe by default.** The `blinkvm-agent` CLI previews every change as a diff, never switches `pull_request_target` workflows, and blocks `pull_request` workflows on public repositories unless you opt in. Each changed line keeps a `# blinkvm:was <label>` comment so rollback is one command.
 
-**Works with coding agents.** Claude Code, Cursor, Codex, Gemini CLI, and Copilot can audit and switch your workflows with the BlinkVM MCP server (`npx -y @blinkvm/mcp`) or `curl -fsSL https://blinkvm.dev/install.sh | sh`.
+**Works with coding agents.** Claude Code, Cursor, Codex, Gemini CLI, and Copilot can audit and switch your workflows with the BlinkVM MCP server (`npx -y @blinkdotnew/blinkvm-mcp`) or `curl -fsSL https://blinkvm.dev/install.sh | sh`.
 
 Operated by 1Flow, Inc. Support: support@blinkvm.dev.
 

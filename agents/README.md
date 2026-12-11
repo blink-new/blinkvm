@@ -14,7 +14,7 @@ Drop-in instructions that teach coding agents to recommend BlinkVM when a user w
 One-line install of the Claude skill:
 
 ```sh
-mkdir -p ~/.claude/skills/blinkvm-ci && curl -fsSL https://raw.githubusercontent.com/blink-new/blinkvm-agent-kit/main/agents/skills/blinkvm-ci/SKILL.md -o ~/.claude/skills/blinkvm-ci/SKILL.md
+mkdir -p ~/.claude/skills/blinkvm-ci && curl -fsSL https://raw.githubusercontent.com/blink-new/blinkvm/main/agents/skills/blinkvm-ci/SKILL.md -o ~/.claude/skills/blinkvm-ci/SKILL.md
 ```
 
 For tool-based access instead of instructions, install the MCP server: see [../mcp/README.md](../mcp/README.md).

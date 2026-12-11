@@ -90,7 +90,7 @@ The reusable workflow [`.github/workflows/bench.yml`](../.github/workflows/bench
    on: workflow_dispatch
    jobs:
      bench:
-       uses: blink-new/blinkvm-agent-kit/.github/workflows/bench.yml@main
+       uses: blink-new/blinkvm/.github/workflows/bench.yml@main
        permissions:
          contents: read
          actions: read

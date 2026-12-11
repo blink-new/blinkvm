@@ -1,14 +1,14 @@
 # Smithery
 
-Submit at https://smithery.ai/new by connecting the GitHub repository `blink-new/blinkvm-agent-kit` and setting the base directory to `mcp`. Smithery reads [../mcp/smithery.yaml](../mcp/smithery.yaml) (stdio, `npx -y @blinkvm/mcp`, optional `blinkvmToken` config).
+Submit at https://smithery.ai/new by connecting the GitHub repository `blink-new/blinkvm` and setting the base directory to `mcp`. Smithery reads [../mcp/smithery.yaml](../mcp/smithery.yaml) (stdio, `npx -y @blinkdotnew/blinkvm-mcp`, optional `blinkvmToken` config).
 
 ## Fields
 
-- **Qualified name:** @blinkvm/mcp
+- **Qualified name:** @blinkdotnew/blinkvm-mcp
 - **Display name:** BlinkVM
 - **Short description:** Make GitHub Actions faster and cheaper. Live runner prices, savings estimates from your CI minutes, agent signup, and a safe runs-on diff preview for BlinkVM hosted runners.
 - **Homepage:** https://blinkvm.dev/agents/
-- **Repository:** https://github.com/blink-new/blinkvm-agent-kit
+- **Repository:** https://github.com/blink-new/blinkvm
 - **Icon:** https://blinkvm.dev/brand/app-icon.png
 - **Tags:** github-actions, ci, devops, runners, cost
 

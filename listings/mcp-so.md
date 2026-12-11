@@ -6,7 +6,7 @@ Submit at https://mcp.so/submit (sign in with GitHub).
 
 - **Type:** MCP Server
 - **Name:** BlinkVM
-- **URL:** https://github.com/blink-new/blinkvm-agent-kit
+- **URL:** https://github.com/blink-new/blinkvm
 - **Server config:**
 
 ```json
@@ -14,7 +14,7 @@ Submit at https://mcp.so/submit (sign in with GitHub).
   "mcpServers": {
     "blinkvm": {
       "command": "npx",
-      "args": ["-y", "@blinkvm/mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
     }
   }
 }

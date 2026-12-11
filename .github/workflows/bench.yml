@@ -3,7 +3,7 @@
 #
 #   jobs:
 #     bench:
-#       uses: blink-new/blinkvm-agent-kit/.github/workflows/bench.yml@main
+#       uses: blink-new/blinkvm/.github/workflows/bench.yml@main
 #       permissions: { contents: read, actions: read }
 #       with:
 #         run: |
@@ -137,7 +137,7 @@ jobs:
                   out.append(f"| `{label}` | {r['conclusion']} | {r['queue']:.0f} s | {r['run']:.0f} s | {r['wall']:.0f} s | ${r['cost']:.4f} (${r['price']}/min, per {r['rounding']}) |")
           if b and g and b["wall"] > 0 and g["cost"] > 0:
               out += ["", f"**{os.environ['BLINK_LABEL']} wall time: {g['wall'] / b['wall']:.2f}x the speed of {os.environ['BASE_LABEL']}. Cost: {100 * (1 - b['cost'] / g['cost']):.1f}% lower.**"]
-              out += ["", "One run is noisy. Run the workflow 3 or more times and compare medians. Published 21-repo results: https://github.com/blink-new/blinkvm-agent-kit/tree/main/benchmarks"]
+              out += ["", "One run is noisy. Run the workflow 3 or more times and compare medians. Published 21-repo results: https://github.com/blink-new/blinkvm/tree/main/benchmarks"]
           text = "\n".join(out) + "\n"
           print(text)
           open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(text)
