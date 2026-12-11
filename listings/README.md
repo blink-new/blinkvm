@@ -10,7 +10,7 @@ Ready-to-submit text for each directory. Nothing here has been submitted. Submit
 | mcp.so | [mcp-so.md](mcp-so.md) | Submit form at mcp.so/submit |
 | PulseMCP | [pulsemcp.md](pulsemcp.md) | Submit form at pulsemcp.com/submit (also ingests the official registry) |
 | awesome-mcp-servers | [awesome-mcp-servers.md](awesome-mcp-servers.md) | Pull request to punkpeye/awesome-mcp-servers |
-| GitHub Marketplace (GitHub App `odr-hosted-runners`) | [github-marketplace.md](github-marketplace.md) | App settings, then Marketplace listing draft |
+| GitHub Marketplace (GitHub App `blinkvm`) | [github-marketplace.md](github-marketplace.md) | App settings, then Marketplace listing draft |
 
 Shared facts every listing uses (keep them identical):
 

@@ -1,6 +1,6 @@
-# GitHub Marketplace listing: BlinkVM (GitHub App `odr-hosted-runners`)
+# GitHub Marketplace listing: BlinkVM (GitHub App `blinkvm`)
 
-App: https://github.com/apps/odr-hosted-runners. Create the draft at App settings > "List in Marketplace" (https://github.com/marketplace/new). Paid plans need the publisher organization to be a verified Marketplace publisher; a free listing can go live first and the paid plan be added after verification.
+App: https://github.com/apps/blinkvm. Create the draft at App settings > "List in Marketplace" (https://github.com/marketplace/new). Paid plans need the publisher organization to be a verified Marketplace publisher; a free listing can go live first and the paid plan be added after verification.
 
 ## Listing details
 
