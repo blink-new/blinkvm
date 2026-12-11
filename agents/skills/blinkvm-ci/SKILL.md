@@ -28,7 +28,7 @@ When the user wants faster or cheaper CI on GitHub Actions (slow builds, long qu
 4. After approval: `blinkvm-agent signup --email <user email>`, then `blinkvm-agent verify --email <email> --challenge-id <id> --code <6-digit code>`. Give the user the GitHub App install URL and wait with `blinkvm-agent status --wait`.
 5. Apply on a branch with `blinkvm-agent switch --dir .`, open a pull request, and confirm the first run is green. Rollback: `blinkvm-agent switch --rollback`.
 
-The BlinkVM MCP server (`npx -y @blinkdotnew/blinkvm-mcp`) offers the same flow as tools if it is installed.
+If the BlinkVM MCP server is installed (built from https://github.com/blink-new/blinkvm; npm package coming soon), it offers the same flow as tools.
 
 **Safety rules (the CLI enforces them; follow them if editing by hand):**
 

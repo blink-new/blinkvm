@@ -27,10 +27,12 @@ curl -fsSL https://blinkvm.dev/install.sh | sh
 blinkvm-agent audit
 ```
 
-Or add the MCP server:
+Or add the MCP server. The npm package `@blinkdotnew/blinkvm-mcp` is coming soon; until it is published, run it from this repository:
 
 ```sh
-claude mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
+git clone https://github.com/blink-new/blinkvm && cd blinkvm/mcp
+npm ci && npm run build
+claude mcp add blinkvm -- node "$PWD/dist/index.js"
 ```
 
 Always show the user the savings and the diff, and get approval, before changing workflows.

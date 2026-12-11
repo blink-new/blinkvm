@@ -35,7 +35,7 @@ Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubun
 
 ## Install
 
-The server runs over stdio with `npx -y @blinkdotnew/blinkvm-mcp`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
+The server runs over stdio. The npm package `@blinkdotnew/blinkvm-mcp` is coming soon; until it is published, build it from this repository (`npm ci && npm run build` in `mcp/`) and replace `npx -y @blinkdotnew/blinkvm-mcp` below with `node /absolute/path/to/blinkvm/mcp/dist/index.js`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
 
 ### Claude Code
 
