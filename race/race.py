@@ -286,7 +286,10 @@ def main(argv: list[str]) -> int:
     for s, e in errors[:10]:
         print(f"  {s} failed: {e}")
     usd = cost(res, vcpus, gib, price)
-    print(f"Running time {res.running_s:.0f} s, about ${usd:.4f} at ${price['vcpu_s']}/vCPU-s + ${price['gib_s']}/GiB-s ({price['source']}).")
+    print(
+        f"Running time {res.running_s:.0f} s, about ${usd:.6f} at ${price['vcpu_s']:.6f}/vCPU-s + "
+        f"${price['gib_s']:.6f}/GiB-s ({price['source']})."
+    )
     if left:
         print(f"{left} sandbox(es) of this run could not be deleted: delete those labelled blinkvm-race={run_id}.", file=sys.stderr)
     if a.json:
