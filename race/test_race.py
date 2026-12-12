@@ -25,6 +25,7 @@ META = {
     "sdks": "e2b test",
     "prices": race.PRICES,
     "providers": ["blinkvm", "e2b"],
+    "daytona_snapshot": None,
 }
 
 
@@ -60,6 +61,10 @@ class Tests(unittest.TestCase):
     def test_scrubber_removes_keys(self):
         s = race.Scrubber(["odr_sk_secret", "", "e2b_secret"])
         self.assertEqual(s("401 for odr_sk_secret and e2b_secret"), "401 for <key> and <key>")
+
+
+    def test_payload_is_one_kib(self):
+        self.assertEqual(len(race.PAYLOAD.encode()), 1024)
 
 
 if __name__ == "__main__":

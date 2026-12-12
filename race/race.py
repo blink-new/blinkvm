@@ -10,7 +10,7 @@
     BLINKVM_API_KEY=odr_sk_... E2B_API_KEY=e2b_... \\
       uv run https://raw.githubusercontent.com/blink-new/blinkvm/main/race/race.py
 
-Each run creates a sandbox from the same template, runs a command, writes and reads a file, pauses and resumes it,
+Each run creates a sandbox (BlinkVM and E2B from the same template; Daytona from its default snapshot), runs a command, writes and reads a file, pauses and resumes it,
 and kills it. Every step is timed live on your machine; nothing is precomputed. Failed steps are counted and shown.
 Each sandbox this script creates carries the metadata `blinkvm-race=<run id>` and is killed by its ID, also after an
 error or Ctrl-C.
@@ -58,7 +58,7 @@ PRICES = {
 NAMES = {"blinkvm": "BlinkVM", "e2b": "E2B", "daytona": "Daytona"}
 
 FILE_PATH = "/tmp/blinkvm-race.txt"
-PAYLOAD = "blinkvm-race " + "x" * 1024
+PAYLOAD = "blinkvm-race " + "x" * (1024 - len("blinkvm-race "))  # exactly 1 KiB
 
 
 def pct(values: list[float], p: float) -> float | None:
@@ -167,17 +167,25 @@ class DaytonaP:
     memory where Daytona offers it; where it answers that pause is not available, the run stops and starts the sandbox
     instead (disk kept, memory lost), and the report says which one ran."""
 
-    def __init__(self, api_key: str, tag: dict[str, str]):
+    def __init__(self, api_key: str, tag: dict[str, str], snapshot: str | None):
         from daytona import Daytona, DaytonaConfig
 
         self.d = Daytona(DaytonaConfig(api_key=api_key)).v0
         self.tag = tag
+        self.snapshot = snapshot
         self.pause_kind: set[str] = set()
+        self.pause_refused = ""
+        self.stop_instead = False  # set after the first refused pause, so later runs don't time a call that fails
 
     def create(self, on_id):
         from daytona.v0 import CreateSandboxFromSnapshotParams
 
-        sb = self.d.create(CreateSandboxFromSnapshotParams(labels=self.tag, auto_stop_interval=15), timeout=180)
+        # If this script is killed before cleanup, Daytona stops the sandbox after 15 idle minutes and deletes it
+        # 60 minutes after that, so nothing is kept for good.
+        params = CreateSandboxFromSnapshotParams(
+            labels=self.tag, auto_stop_interval=15, auto_delete_interval=60, snapshot=self.snapshot
+        )
+        sb = self.d.create(params, timeout=180)
         on_id(sb.id)
         return sb
 
@@ -198,14 +206,17 @@ class DaytonaP:
             raise RuntimeError("read back bytes that differ from those written")
 
     def pause(self, sb):
-        try:
-            sb.pause(timeout=120)
-            self.pause_kind.add("pause (memory kept)")
-        except Exception as e:  # noqa: BLE001
-            if "not" not in str(e).lower() or ("support" not in str(e).lower() and "allow" not in str(e).lower()):
-                raise
-            sb.stop(timeout=120)
-            self.pause_kind.add("stop (disk kept, memory lost)")
+        if not self.stop_instead:
+            try:
+                sb.pause(timeout=120)
+                self.pause_kind.add("pause (memory kept)")
+                return
+            except Exception as e:  # noqa: BLE001
+                # The sandbox class has no memory pause: stop instead, from now on without trying pause first.
+                self.stop_instead = True
+                self.pause_refused = str(e)[:120]
+        sb.stop(timeout=120)
+        self.pause_kind.add("stop (disk kept, memory lost)")
 
     def resume(self, sb):
         sb.start(timeout=180)
@@ -230,7 +241,7 @@ class DaytonaP:
     def sweep(self) -> list[str]:
         from daytona.v0 import ListSandboxesQuery
 
-        gone = ("destroyed", "destroying", "error")
+        gone = ("destroyed", "destroying")
         return [
             s.id
             for s in self.d.list(ListSandboxesQuery(labels=self.tag))
@@ -368,7 +379,9 @@ def report(results: list[Result], meta: dict) -> str:
     lines.append(f"## Sandbox race, {meta['date']}")
     lines.append("")
     lines.append(
-        f"{meta['n']} runs per provider, template `{meta['template']}`, run from {meta['client']}. "
+        f"{meta['n']} runs per provider, template `{meta['template']}`"
+        + (f" (Daytona: snapshot `{meta['daytona_snapshot'] or 'its default'}`)" if "daytona" in meta["providers"] else "")
+        + f", run from {meta['client']}. "
         f"SDKs: {meta['sdks']}. Times are p50 / p95 of successful steps; errors are counted, not hidden."
     )
     lines.append("")
@@ -419,6 +432,7 @@ def report(results: list[Result], meta: dict) -> str:
         + ", ".join(f"({NAMES[k]}: {meta['prices'][k]['source']})" for k in meta["providers"])
         + "; plan fees, free credits, storage and egress are left out."
         + (f" Daytona's pause ran as: {', '.join(sorted(meta['daytona_pause']))}." if meta.get("daytona_pause") else "")
+        + (f" (Daytona answered pause with: {meta['daytona_pause_refused']})" if meta.get("daytona_pause_refused") else "")
         + " Reproduce: https://github.com/blink-new/blinkvm/tree/main/race"
     )
     return "\n".join(lines)
@@ -442,6 +456,9 @@ def main() -> int:
         "--providers",
         default=None,
         help="comma list of blinkvm,e2b,daytona (default: each one whose key is set)",
+    )
+    ap.add_argument(
+        "--daytona-snapshot", default=None, help="Daytona snapshot to start from (default: Daytona's default)"
     )
     ap.add_argument("--blinkvm-domain", default=os.environ.get("BLINKVM_E2B_DOMAIN", "blinkvm.dev"))
     ap.add_argument(
@@ -486,9 +503,14 @@ def main() -> int:
         return 2
     prices = json.loads(json.dumps(PRICES))
     for o in a.price:
-        k, v = o.split("=", 1)
-        prov, unit = k.split(".", 1)
-        prices[prov][unit] = float(v)
+        try:
+            k, v = o.split("=", 1)
+            prov, unit = k.split(".", 1)
+            if prov not in prices or unit not in ("vcpu_s", "gib_s"):
+                raise ValueError
+            prices[prov][unit] = float(v)
+        except ValueError:
+            ap.error(f"--price {o!r}: expected PROVIDER.vcpu_s=NUMBER or PROVIDER.gib_s=NUMBER")
 
     run_id = "race-" + secrets.token_hex(4)
     tag = {"blinkvm-race": run_id}
@@ -501,17 +523,27 @@ def main() -> int:
         elif p == "e2b":
             impl = E2BLike("e2b", keys[p], None, a.template, tag)
         else:
-            impl = DaytonaP(keys[p], tag)
+            impl = DaytonaP(keys[p], tag, a.daytona_snapshot)
         runners.append(Runner(p, impl, a.runs, scrub, a.verbose, lock))
 
-    def on_signal(*_):
+    stopping = []
+
+    def on_signal(signum, _frame):
         for r in runners:
             r.stop.set()
-        print("\nstopping after the current run, then cleaning up...", file=sys.stderr)
+        # Ctrl-C once: finish the current run, then clean up. Again, or a terminal closing or `kill`: clean up now.
+        if signum == signal.SIGINT and not stopping:
+            stopping.append(signum)
+            print("\nstopping after the current run, then cleaning up (Ctrl-C again to clean up now)...", file=sys.stderr)
+            return
+        raise KeyboardInterrupt
 
-    signal.signal(signal.SIGINT, on_signal)
+    for sig in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGHUP", None)):
+        if sig is not None:
+            signal.signal(sig, on_signal)
     print(f"run {run_id}: {a.runs} runs each on {', '.join(NAMES[p] for p in providers)}", file=sys.stderr)
     leftover: dict[str, list[str]] = {}
+    interrupted = False
     try:
         if a.sequential:
             for r in runners:
@@ -520,6 +552,8 @@ def main() -> int:
             with cf.ThreadPoolExecutor(len(runners)) as ex:
                 for f in [ex.submit(r.run) for r in runners]:
                     f.result()
+    except KeyboardInterrupt:
+        interrupted = True
     finally:
         for r in runners:
             left = r.cleanup()
@@ -530,11 +564,13 @@ def main() -> int:
         "date": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "n": a.runs,
         "template": a.template,
+        "daytona_snapshot": a.daytona_snapshot,
         "client": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
         "sdks": sdk_versions(providers),
         "prices": prices,
         "providers": providers,
         "daytona_pause": next((r.impl.pause_kind for r in runners if r.name == "daytona"), None),
+        "daytona_pause_refused": next((r.impl.pause_refused for r in runners if r.name == "daytona"), ""),
     }
     results = [r.res for r in runners]
     print(report(results, meta))
@@ -564,7 +600,7 @@ def main() -> int:
     if leftover:
         print(f"\nCould not kill these sandboxes; kill them by hand: {json.dumps(leftover)}", file=sys.stderr)
         return 1
-    return 0
+    return 130 if interrupted else 0
 
 
 if __name__ == "__main__":
