@@ -16,6 +16,7 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 | --- | --- |
 | [mcp/](mcp/) | `@blinkdotnew/blinkvm-mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
 | [agents/](agents/) | Drop-in instructions for `AGENTS.md`, `CLAUDE.md`, a Claude skill, Cursor rules, Copilot instructions, and `GEMINI.md`. |
+| [race/](race/) | A one-command latency race for BlinkVM sandboxes on your own key: create, command, file write and read, pause and resume, delete, with p50/p95 per step and the cost at list price. |
 | [benchmarks/](benchmarks/) | The race data (`data.json`, `data.csv`), method, and a reusable workflow to rerun the race on your own repository. |
 | [examples/](examples/) | Minimal working projects for Node.js, Python, Go, Rust, Java, Docker, and a monorepo, each on `runs-on: blink`. |
 | [listings/](listings/) | Directory listing text for MCP registries and GitHub Marketplace. |
