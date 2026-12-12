@@ -29,3 +29,19 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run smoke
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: race
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m py_compile race.py
+      - run: python -m unittest -v test_race.py
