@@ -16,9 +16,21 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 | --- | --- |
 | [mcp/](mcp/) | `@blinkdotnew/blinkvm-mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
 | [agents/](agents/) | Drop-in instructions for `AGENTS.md`, `CLAUDE.md`, a Claude skill, Cursor rules, Copilot instructions, and `GEMINI.md`. |
+| [race/](race/) | A one-command sandbox race: the same create, command, file, pause/resume and kill workload on BlinkVM and E2B (Daytona optional), run on your own keys, with p50/p95 per step and the cost at list prices. |
 | [benchmarks/](benchmarks/) | The race data (`data.json`, `data.csv`), method, and a reusable workflow to rerun the race on your own repository. |
 | [examples/](examples/) | Minimal working projects for Node.js, Python, Go, Rust, Java, Docker, and a monorepo, each on `runs-on: blink`. |
 | [listings/](listings/) | Directory listing text for MCP registries and GitHub Marketplace. |
+
+## Race BlinkVM sandboxes against your provider
+
+BlinkVM sandboxes run E2B's official SDKs unchanged: set `E2B_DOMAIN=blinkvm.dev` and `E2B_API_KEY` to a BlinkVM key. To measure the switch before you make it, race both on your own keys:
+
+```sh
+BLINKVM_API_KEY=odr_sk_... E2B_API_KEY=e2b_... \
+  uv run https://raw.githubusercontent.com/blink-new/blinkvm/main/race/race.py
+```
+
+It prints p50 and p95 for each step over 20 runs, counts every error, and shows the cost at each provider's list price. Details are in [race/](race/).
 
 ## Quick start for agents
 
