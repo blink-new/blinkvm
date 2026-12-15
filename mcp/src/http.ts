@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 export const DEFAULT_API_URL = "https://api.blinkvm.dev";
-export const USER_AGENT = "blinkvm-mcp/0.1.0";
+export const USER_AGENT = "blinkvm-ci-mcp/0.1.0";
 const TIMEOUT_MS = 20_000;
 
 export class ApiError extends Error {

@@ -5,7 +5,7 @@ import { ApiError, apiUrl, type Env, type Fetch, maskToken, request, resolveToke
 import { BENCHMARK, BUCKET_KEYS, SCOPE } from "./prices.js";
 import { previewSwitch } from "./workflows.js";
 
-export const SERVER_NAME = "blinkvm";
+export const SERVER_NAME = "blinkvm-ci";
 export const SERVER_VERSION = "0.1.0";
 
 const WHEN =
@@ -165,7 +165,7 @@ export function createServer(deps: ServerDeps = {}): McpServer {
     },
     async ({ email, challengeId, code, teamName, save }) => {
       try {
-        const body: Record<string, string> = { email, challengeId, code, tokenName: "blinkvm-mcp" };
+        const body: Record<string, string> = { email, challengeId, code, tokenName: "blinkvm-ci-mcp" };
         if (teamName) body.teamName = teamName;
         const data = (await request("/api/v1/agent/signup/verify", { method: "POST", body, env, fetchImpl })) as Record<string, unknown>;
         const token = typeof data.token === "string" ? data.token : typeof data.apiKey === "string" ? data.apiKey : "";

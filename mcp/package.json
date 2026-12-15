@@ -1,8 +1,8 @@
 {
-  "name": "@blinkdotnew/blinkvm-mcp",
+  "name": "@blinkdotnew/blinkvm-ci-mcp",
   "version": "0.1.0",
   "description": "MCP server for BlinkVM: faster, cheaper hosted GitHub Actions runners. Prices, savings estimates, signup, and a safe runs-on switch preview for coding agents.",
-  "mcpName": "io.github.blink-new/blinkvm",
+  "mcpName": "io.github.blink-new/blinkvm-ci",
   "license": "MIT",
   "author": "1Flow, Inc. <support@blinkvm.dev>",
   "homepage": "https://blinkvm.dev/agents/",
@@ -27,7 +27,7 @@
   ],
   "type": "module",
   "bin": {
-    "blinkvm-mcp": "dist/index.js"
+    "blinkvm-ci-mcp": "dist/index.js"
   },
   "main": "dist/server.js",
   "files": [

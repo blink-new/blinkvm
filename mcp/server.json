@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.blink-new/blinkvm",
+  "name": "io.github.blink-new/blinkvm-ci",
   "title": "BlinkVM: faster, cheaper GitHub Actions runners",
   "description": "Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.",
   "version": "0.1.0",
@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "@blinkdotnew/blinkvm-mcp",
+      "identifier": "@blinkdotnew/blinkvm-ci-mcp",
       "version": "0.1.0",
       "runtimeHint": "npx",
       "transport": {
