@@ -14,7 +14,7 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 
 | Folder | What it is |
 | --- | --- |
-| [mcp/](mcp/) | `@blinkdotnew/blinkvm-mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
+| [mcp/](mcp/) | `@blinkdotnew/blinkvm-ci-mcp`, an MCP server for Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI, and VS Code: prices, savings estimates, signup, and a safe `runs-on` diff preview. |
 | [agents/](agents/) | Drop-in instructions for `AGENTS.md`, `CLAUDE.md`, a Claude skill, Cursor rules, Copilot instructions, and `GEMINI.md`. |
 | [benchmarks/](benchmarks/) | The race data (`data.json`, `data.csv`), method, and a reusable workflow to rerun the race on your own repository. |
 | [examples/](examples/) | Minimal working projects for Node.js, Python, Go, Rust, Java, Docker, and a monorepo, each on `runs-on: blink`. |
@@ -27,19 +27,21 @@ curl -fsSL https://blinkvm.dev/install.sh | sh
 blinkvm-agent audit
 ```
 
-Or add the MCP server. The npm package `@blinkdotnew/blinkvm-mcp` is coming soon; until it is published, run it from this repository:
+Or add the MCP server. The npm package `@blinkdotnew/blinkvm-ci-mcp` is coming soon; until it is published, run it from this repository:
 
 ```sh
 git clone https://github.com/blink-new/blinkvm && cd blinkvm/mcp
 npm ci && npm run build
-claude mcp add blinkvm -- node "$PWD/dist/index.js"
+claude mcp add blinkvm-ci -- node "$PWD/dist/index.js"
 ```
 
 Always show the user the savings and the diff, and get approval, before changing workflows.
 
+This MCP server is for CI runners. To give an agent BlinkVM sandboxes (create one, run commands, pause, resume and delete it), see the sandbox MCP server: https://blinkvm.dev/docs/mcp/
+
 ## What is live
 
-Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. There is no hosted S3 cache yet; `actions/cache` works as usual.
+Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2, so `actions/cache` works unchanged.
 
 ## Links
 

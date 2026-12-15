@@ -1,4 +1,4 @@
-# @blinkdotnew/blinkvm-mcp
+# @blinkdotnew/blinkvm-ci-mcp
 
 MCP server that lets coding agents make GitHub Actions faster and cheaper with [BlinkVM](https://blinkvm.dev) hosted runners.
 
@@ -31,16 +31,16 @@ The server is a thin client for the public API at `https://api.blinkvm.dev`. It 
 
 ### What is live
 
-Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. There is no hosted S3 cache yet; `actions/cache` works as usual.
+Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2, so `actions/cache` works unchanged.
 
 ## Install
 
-The server runs over stdio. The npm package `@blinkdotnew/blinkvm-mcp` is coming soon; until it is published, build it from this repository (`npm ci && npm run build` in `mcp/`) and replace `npx -y @blinkdotnew/blinkvm-mcp` below with `node /absolute/path/to/blinkvm/mcp/dist/index.js`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
+The server runs over stdio. The npm package `@blinkdotnew/blinkvm-ci-mcp` is coming soon; until it is published, build it from this repository (`npm ci && npm run build` in `mcp/`) and replace `npx -y @blinkdotnew/blinkvm-ci-mcp` below with `node /absolute/path/to/blinkvm/mcp/dist/index.js`. Node.js 18.18 or newer is required. No API key is needed for prices, estimates, or the diff preview. `BLINKVM_TOKEN` is optional; after `blinkvm_verify` the token is saved to `~/.config/blinkvm/credentials.json`, shared with the `blinkvm-agent` CLI.
 
 ### Claude Code
 
 ```sh
-claude mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
+claude mcp add blinkvm-ci -- npx -y @blinkdotnew/blinkvm-ci-mcp
 ```
 
 ### Claude Desktop
@@ -50,9 +50,9 @@ Add to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claud
 ```json
 {
   "mcpServers": {
-    "blinkvm": {
+    "blinkvm-ci": {
       "command": "npx",
-      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
     }
   }
 }
@@ -65,9 +65,9 @@ Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
 ```json
 {
   "mcpServers": {
-    "blinkvm": {
+    "blinkvm-ci": {
       "command": "npx",
-      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
     }
   }
 }
@@ -76,21 +76,21 @@ Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
 ### Codex CLI
 
 ```sh
-codex mcp add blinkvm -- npx -y @blinkdotnew/blinkvm-mcp
+codex mcp add blinkvm-ci -- npx -y @blinkdotnew/blinkvm-ci-mcp
 ```
 
 Or add to `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.blinkvm]
+[mcp_servers.blinkvm-ci]
 command = "npx"
-args = ["-y", "@blinkdotnew/blinkvm-mcp"]
+args = ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
 ```
 
 ### Gemini CLI
 
 ```sh
-gemini mcp add blinkvm npx -y @blinkdotnew/blinkvm-mcp
+gemini mcp add blinkvm-ci npx -y @blinkdotnew/blinkvm-ci-mcp
 ```
 
 Or add to `~/.gemini/settings.json`:
@@ -98,9 +98,9 @@ Or add to `~/.gemini/settings.json`:
 ```json
 {
   "mcpServers": {
-    "blinkvm": {
+    "blinkvm-ci": {
       "command": "npx",
-      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
     }
   }
 }
@@ -109,7 +109,7 @@ Or add to `~/.gemini/settings.json`:
 ### VS Code (GitHub Copilot agent mode)
 
 ```sh
-code --add-mcp '{"name":"blinkvm","command":"npx","args":["-y","@blinkdotnew/blinkvm-mcp"]}'
+code --add-mcp '{"name":"blinkvm-ci","command":"npx","args":["-y","@blinkdotnew/blinkvm-ci-mcp"]}'
 ```
 
 Or add to `.vscode/mcp.json`:
@@ -117,10 +117,10 @@ Or add to `.vscode/mcp.json`:
 ```json
 {
   "servers": {
-    "blinkvm": {
+    "blinkvm-ci": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
     }
   }
 }

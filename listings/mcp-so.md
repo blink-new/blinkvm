@@ -12,9 +12,9 @@ Submit at https://mcp.so/submit (sign in with GitHub).
 ```json
 {
   "mcpServers": {
-    "blinkvm": {
+    "blinkvm-ci": {
       "command": "npx",
-      "args": ["-y", "@blinkdotnew/blinkvm-mcp"]
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp"]
     }
   }
 }
