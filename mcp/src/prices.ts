@@ -54,7 +54,7 @@ export const BENCHMARK = {
 
 export const SCOPE = {
   live: "Linux x64 and Linux arm64, 2 to 16 vCPU (Ubuntu 26.04 image matching ubuntu-latest).",
-  notYetEnabled: "GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2, so actions/cache works unchanged.",
+  notYetEnabled: "GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. US jobs cache to a per-team S3 cache in us-east-2 and EU-pinned jobs use GitHub's cache, so actions/cache works unchanged.",
 } as const;
 
 export function bucketKey(platform: Platform, vcpus: Vcpus): string {

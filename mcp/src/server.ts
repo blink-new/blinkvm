@@ -5,7 +5,7 @@ import { ApiError, apiUrl, type Env, type Fetch, maskToken, request, resolveToke
 import { BENCHMARK, BUCKET_KEYS, SCOPE } from "./prices.js";
 import { previewSwitch } from "./workflows.js";
 
-export const SERVER_NAME = "blinkvm";
+export const SERVER_NAME = "blinkvm-ci";
 export const SERVER_VERSION = "0.1.0";
 
 const WHEN =

@@ -39,7 +39,7 @@ runs-on: blink-4vcpu   # was ubuntu-latest
 - Linux x64: `blink` (2 vCPU), `blink-4vcpu`, `blink-8vcpu`, `blink-16vcpu`
 - Linux arm64 (native Graviton): `blink-arm64`, `blink-arm64-4vcpu`, `blink-arm64-8vcpu`, `blink-arm64-16vcpu`
 - Ubuntu 26.04 image matching `ubuntu-latest`; `/dev/kvm` is available on `blink-4vcpu` (the Android emulator job in the race passed there)
-- GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2, so `actions/cache` works unchanged.
+- GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. US jobs cache to a per-team S3 cache in us-east-2 and EU-pinned jobs use GitHub's cache, so `actions/cache` works unchanged.
 
 **Safe by default.** The `blinkvm-agent` CLI previews every change as a diff, never switches `pull_request_target` workflows, and blocks `pull_request` workflows on public repositories unless you opt in. Each changed line keeps a `# blinkvm:was <label>` comment so rollback is one command.
 

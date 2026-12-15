@@ -17,7 +17,7 @@ Shared facts every listing uses (keep them identical):
 - **Name:** BlinkVM
 - **One line:** Faster, cheaper GitHub Actions runners. Change one `runs-on:` line.
 - **Evidence:** `blink-4vcpu` ($0.004/min) finished 1.63x faster at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core.
-- **Live scope:** Linux x64 and arm64, 2 to 16 vCPU. GPU, Windows, and 32 or 64 vCPU are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2.
+- **Live scope:** Linux x64 and arm64, 2 to 16 vCPU. GPU, Windows, and 32 or 64 vCPU are not yet enabled. macOS is waitlist only. US jobs cache to a per-team S3 cache in us-east-2; EU-pinned jobs use GitHub's cache.
 - **Operator:** 1Flow, Inc.
 - **Website:** https://blinkvm.dev
 - **Agents page:** https://blinkvm.dev/agents/

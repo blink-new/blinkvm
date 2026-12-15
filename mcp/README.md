@@ -31,7 +31,7 @@ The server is a thin client for the public API at `https://api.blinkvm.dev`. It 
 
 ### What is live
 
-Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. Hosted jobs cache to a per-team S3 cache in us-east-2, so `actions/cache` works unchanged.
+Linux x64 and Linux arm64, 2 to 16 vCPU, on an Ubuntu 26.04 image matching `ubuntu-latest`. GPU, Windows, and 32 or 64 vCPU sizes are not yet enabled. macOS is waitlist only. US jobs cache to a per-team S3 cache in us-east-2 and EU-pinned jobs use GitHub's cache, so `actions/cache` works unchanged.
 
 ## Install
 
