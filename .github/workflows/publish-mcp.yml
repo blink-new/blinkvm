@@ -1,5 +1,5 @@
-# Publishes @blinkdotnew/blinkvm-mcp to npm with trusted publishing (OIDC); no npm token is stored.
-# Trigger: push a tag like mcp-v0.1.1, or run it by hand.
+# Publishes @blinkdotnew/blinkvm-ci-mcp to npm with trusted publishing (OIDC); no npm token is stored.
+# Trigger: push a tag like mcp-v0.1.1, or run it by hand. Trusted publisher on npm: this repository, this file, no environment.
 name: Publish MCP server
 
 on:
