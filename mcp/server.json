@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.blink-new/blinkvm-ci",
+  "name": "dev.blinkvm/ci",
   "title": "BlinkVM: faster, cheaper GitHub Actions runners",
   "description": "Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.",
   "version": "0.1.0",

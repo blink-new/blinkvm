@@ -24,7 +24,7 @@ gh pr create --title "Add BlinkVM MCP server" --body-file ../listings/awesome-mc
 Adds BlinkVM, an MCP server that helps coding agents make GitHub Actions faster and cheaper.
 
 - Package: https://www.npmjs.com/package/@blinkdotnew/blinkvm-ci-mcp (MIT, stdio, `npx -y @blinkdotnew/blinkvm-ci-mcp`)
-- Official MCP registry: `io.github.blink-new/blinkvm-ci`
+- Official MCP registry: `dev.blinkvm/ci`
 - Tools: `blinkvm_pricing`, `blinkvm_estimate_savings`, `blinkvm_switch_workflows_preview`, `blinkvm_signup`, `blinkvm_verify`, `blinkvm_status`
 - The workflow tool only returns a diff; it never writes files.
 - Benchmark data behind the claims: https://github.com/blink-new/blinkvm/tree/main/benchmarks

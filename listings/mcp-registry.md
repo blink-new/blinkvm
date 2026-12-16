@@ -1,12 +1,12 @@
 # Official MCP registry
 
-Registry: https://registry.modelcontextprotocol.io. Server name: `io.github.blink-new/blinkvm-ci` (the `io.github.<org>/` namespace is proven by GitHub login as a `blink-new` org member).
+Registry: https://registry.modelcontextprotocol.io. Server name: `dev.blinkvm/ci`. The `dev.blinkvm/` namespace is proven by a DNS TXT record on `blinkvm.dev` (`v=MCPv1; k=ed25519; p=<public key>`), so it doesn't depend on which GitHub org holds this repository.
 
-The registry stores metadata only and points at the npm package. npm ownership is proven by `"mcpName": "io.github.blink-new/blinkvm-ci"` in [../mcp/package.json](../mcp/package.json), so the npm package must be published first.
+The registry stores metadata only and points at the npm package. npm ownership is proven by `"mcpName": "dev.blinkvm/ci"` in [../mcp/package.json](../mcp/package.json), so the npm package must be published first.
 
 ## Metadata (from ../mcp/server.json)
 
-- **name:** io.github.blink-new/blinkvm-ci
+- **name:** dev.blinkvm/ci
 - **title:** BlinkVM: faster, cheaper GitHub Actions runners
 - **description (100 char max):** Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.
 - **version:** 0.1.0
@@ -22,9 +22,9 @@ The file validates against https://static.modelcontextprotocol.io/schemas/2025-1
 ```sh
 brew install mcp-publisher
 cd mcp
-mcp-publisher login github      # browser device flow; account must be a member of blink-new
+mcp-publisher login dns --domain=blinkvm.dev --private-key-file <ed25519 key file>   # the key whose public half is in the blinkvm.dev TXT record
 mcp-publisher publish           # reads ./server.json
-curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.blink-new/blinkvm-ci" | jq .
+curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=blinkvm" | jq .
 ```
 
 For later versions, bump `version` in both `package.json` and `server.json` (including `packages[0].version`), publish npm, then run `mcp-publisher publish` again.
