@@ -19,9 +19,11 @@ const data = JSON.parse(res.content[0].text);
 const sizes = data.pricing.sizes ?? [];
 console.log(`blinkvm_pricing: ${sizes.length} live sizes from ${data.source}`);
 for (const s of sizes) console.log(`  ${s.size.padEnd(18)} $${s.perMinuteUsd}/min`);
-// Local estimate prices must match the live API.
+// Local estimate prices must match the live API for the base sizes the estimates use (variants such as -kvm and
+// -nvme are priced on their own and not modelled locally).
 const { BLINK_PER_MINUTE_USD } = await import("../dist/prices.js");
 for (const s of sizes) {
+  if (!/^linux-(x64|arm64)-\d+cpu$/.test(s.size)) continue;
   const local = BLINK_PER_MINUTE_USD[`${s.os}-${s.arch}`]?.[s.vcpus];
   if (local !== s.perMinuteUsd) {
     console.error(`price drift: ${s.size} live $${s.perMinuteUsd}/min, local $${local}/min`);
