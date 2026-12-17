@@ -6,4 +6,4 @@ Packages that plug BlinkVM sandboxes into agent frameworks. Each one runs the fr
 | --- | --- | --- |
 | [langchain/](langchain/) | `langchain-blinkvm` (PyPI) | LangChain Deep Agents sandbox backend |
 
-Every package needs a BlinkVM API key in `BLINK_SANDBOX_API_KEY` (from https://app.blinkvm.dev). ComputeSDK users can also reach BlinkVM through `@computesdk/blinkvm`.
+Every package needs a BlinkVM API key in `BLINK_SANDBOX_API_KEY` (from https://app.blinkvm.dev).
