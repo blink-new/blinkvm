@@ -1,0 +1,50 @@
+{
+  "name": "@blinkdotnew/blinkvm-mastra",
+  "version": "0.1.0",
+  "description": "BlinkVM sandbox for Mastra workspaces: agent commands and processes run in a Linux microVM.",
+  "license": "MIT",
+  "author": "1Flow, Inc. <support@blinkvm.dev>",
+  "homepage": "https://github.com/blink-new/blinkvm/tree/main/integrations/mastra#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blink-new/blinkvm.git",
+    "directory": "integrations/mastra"
+  },
+  "bugs": {
+    "url": "https://github.com/blink-new/blinkvm/issues",
+    "email": "support@blinkvm.dev"
+  },
+  "keywords": ["mastra", "workspace", "sandbox", "microvm", "blinkvm", "ai-agents", "code-execution"],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/unit.test.ts",
+    "test:live": "vitest run test/live.test.ts"
+  },
+  "dependencies": {
+    "@blinkdotnew/blinkvm": "^1.0.4"
+  },
+  "peerDependencies": {
+    "@mastra/core": ">=1.80.0 <2.0.0"
+  },
+  "devDependencies": {
+    "@mastra/core": "1.89.0",
+    "@types/node": "^22.0.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
