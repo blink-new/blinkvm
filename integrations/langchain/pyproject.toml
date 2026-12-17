@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langchain-blinkvm"
+version = "0.1.0"
+description = "BlinkVM sandbox backend for LangChain Deep Agents: each agent runs its shell and files in a Linux microVM."
+license = { text = "MIT" }
+readme = "README.md"
+authors = [{ name = "BlinkVM", email = "support@blinkvm.dev" }]
+requires-python = ">=3.11,<4.0"
+keywords = ["langchain", "deepagents", "sandbox", "microvm", "blinkvm", "code-execution"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "deepagents>=0.7.53,<0.8.0",
+    "blinkvm>=1.0.4,<2.0.0",
+]
+
+[project.urls]
+Homepage = "https://blinkvm.dev"
+Repository = "https://github.com/blink-new/blinkvm/tree/main/integrations/langchain"
+Documentation = "https://github.com/blink-new/blinkvm/tree/main/integrations/langchain#readme"
+
+[dependency-groups]
+test = [
+    "pytest>=9.1.1,<10.0.0",
+    "pytest-asyncio>=1.4.0",
+    "pytest-timeout>=2.4.0,<3.0.0",
+    "langchain-tests>=1.2.0",
+    "ruff>=0.15.20,<0.16.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["langchain_blinkvm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["langchain_blinkvm", "README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "D"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["D"]
+"examples/**/*.py" = ["D"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --durations=5"
+testpaths = ["tests"]
+asyncio_mode = "auto"
