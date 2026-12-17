@@ -2,12 +2,12 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. Change runs-on to blink for $0.002 a minute instead of $0.006 on GitHub, or create a sandbox that resumes in 176 ms (p50) instead of 383 ms on E2B." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. Change runs-on to blink for $0.002 a minute instead of $0.006 on GitHub, or create an E2B-compatible sandbox that resumes in 176 ms (p50) instead of 383 ms on E2B." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
 
 <p align="center">
-  <a href="https://app.blinkvm.dev/signup"><strong>Start free</strong></a> &nbsp;·&nbsp; <a href="https://blinkvm.dev/docs/">Read the docs</a>
+  <a href="https://app.blinkvm.dev/signup"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-start-dark.png"><img alt="Start free" src=".github/assets/readme-btn-start-light.png" height="44"></picture></a>&nbsp;&nbsp;<a href="https://blinkvm.dev/docs/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-docs-dark.png"><img alt="Read the docs" src=".github/assets/readme-btn-docs-light.png" height="44"></picture></a>
 </p>
 
 <p align="center">
@@ -19,13 +19,11 @@
 
 BlinkVM runs **GitHub Actions jobs** and **AI agent sandboxes** on fresh Linux VMs, billed per second. This repository holds the open-source Firecracker microVM engine behind it, plus the SDKs, CLI and MCP servers.
 
-| | **CI runners** | **Sandboxes** |
+| | [**CI runners →**](#ci-runners-change-one-line) | [**Sandboxes →**](#sandboxes-run-code-an-ai-wrote) |
 | --- | --- | --- |
-| **What it is** | Hosted GitHub Actions runners, one fresh VM per job | Linux microVMs your agents control over an API |
-| **Switch or start** | Change `runs-on: ubuntu-latest` to `runs-on: blink` | `Sandbox.create()` in TypeScript or Python, or keep your E2B code |
+| **Start** | Change `runs-on: ubuntu-latest` to `runs-on: blink` | `Sandbox.create()` in TypeScript or Python, or keep your E2B code |
 | **Price** | From $0.002/min, 67% less than GitHub's same-size runner | $0.0576/hour for 2 vCPU / 2 GiB; paused sandboxes pay no compute |
-| **Measured** | [Same-size scorecard and raw data](https://blinkvm.dev/benchmarks/) | Resumes 2.2&times; faster than E2B after a 10-second pause ([raw rows](https://blinkvm.dev/benchmarks/sandboxes/)) |
-| **Quickstart** | [Move one job](#ci-runners-change-one-line) | [Run your first sandbox](#sandboxes-run-code-an-ai-wrote) |
+| **Measured** | [Same-size scorecard with raw rows](https://blinkvm.dev/benchmarks/) | Resumes 2.2&times; faster than E2B ([raw rows](https://blinkvm.dev/benchmarks/sandboxes/)) |
 
 ## CI runners: change one line
 
@@ -34,7 +32,7 @@ Install the [BlinkVM GitHub App](https://app.blinkvm.dev/signup), then point a j
 ```yaml
 jobs:
   test:
-    runs-on: blink-4vcpu # was: ubuntu-latest
+    runs-on: blink # was: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: npm test
@@ -42,15 +40,13 @@ jobs:
 
 Your steps, actions, secrets and `actions/cache` stay as they are. Each job boots its own VM on Ubuntu 26.04, matching `ubuntu-latest`, and the VM is wiped when the job ends.
 
-| `runs-on` | vCPU | BlinkVM | GitHub, same size | You pay |
-| --- | ---: | ---: | ---: | ---: |
-| `blink` | 2 | **$0.002/min** | $0.006/min | 67% less |
-| `blink-4vcpu` | 4 | **$0.004/min** | $0.012/min | 67% less |
-| `blink-8vcpu` | 8 | **$0.0073/min** | $0.022/min | 67% less |
-| `blink-16vcpu` | 16 | **$0.014/min** | $0.042/min | 67% less |
-| `blink-arm64` | 2 | **$0.0016/min** | $0.005/min | 68% less |
+<picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-ci-light.png">
+    <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
+  </picture>
 
-Billing is per second of job time with no minimum; booting and tearing down the VM is free. Native arm64 runners come in 2 to 16 vCPUs too ([every label](https://blinkvm.dev/docs/runners/labels/)). Across a 32-repository compatibility suite, 27 matched GitHub on every Linux job.
+Pick a size by label: `blink`, `blink-4vcpu`, `blink-8vcpu` or `blink-16vcpu` on x64, and `blink-arm64` to `blink-arm64-16vcpu` on native arm64 ([every label](https://blinkvm.dev/docs/runners/labels/)). Billing is per second of job time with no minimum. In our 32-repository compatibility suite, 27 repositories matched GitHub on every Linux job.
 
 To switch every eligible job in a repository at once, the `blinkvm-agent` CLI opens a pull request (`blinkvm-agent switch --rollback` undoes it):
 
@@ -101,7 +97,7 @@ What teams run in sandboxes:
 - **Computer use:** Blink's computer-use agent resumes a desktop to its live view in 705 ms (p50), against 1,128 ms on E2B.
 - **RL training environments:** fork one running microVM into up to 20 copies from a single capture, then pause and resume each rollout with its files and processes.
 
-## Measured, with raw data
+## Sandbox speed, measured
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-bench-dark.png">
@@ -111,7 +107,7 @@ What teams run in sandboxes:
 
 - **Sandboxes:** every number above is computed from [raw rows you can download](https://blinkvm.dev/benchmarks/sandboxes/), with a script that recomputes them.
 - **Sandbox price:** $0.0576/hour for 2 vCPU / 2 GiB; E2B and Daytona list $0.1332/hour for the same size ([pricing, read Dec 16, 2026](https://blinkvm.dev/pricing/)).
-- **CI runners:** the [same-size CI scorecard](https://blinkvm.dev/benchmarks/) compares `blink-4vcpu` with GitHub's 4-vCPU `ubuntu-latest`, with [raw rows](https://blinkvm.dev/benchmarks/data.csv).
+- **CI runners:** the [same-size CI scorecard](https://blinkvm.dev/benchmarks/) runs builds on `blink-4vcpu` and GitHub's 4-vCPU `ubuntu-latest` side by side, with [raw rows](https://blinkvm.dev/benchmarks/data.csv).
 
 ## Pricing
 
@@ -142,7 +138,9 @@ Other agents can use [`@blinkdotnew/blinkvm-mcp`](sdk/mcp/) for sandboxes, [`@bl
 
 The engine runs on any Linux machine with `/dev/kvm`. One daemon, `odr-hostd`, keeps a pool of ready clones of a warm Firecracker snapshot and serves the same `/v1/sandboxes` API as BlinkVM Cloud, so both SDKs work against it by setting `BLINK_SANDBOX_URL`.
 
-| On one AWS `c8i.4xlarge` (Ubuntu 24.04 KVM, `n=30`) | p50 | p99 |
+**Engine speed on one host.** These are measured on the host itself, so they leave out the network round trip that the cloud numbers above include.
+
+| On an AWS `c8i.4xlarge` host (Ubuntu 24.04, KVM, `n=30`) | p50 | p99 |
 | --- | ---: | ---: |
 | Cold snapshot restore to a live guest agent | **16.3 ms** | 18.8 ms |
 | Warm resume of a paused microVM | **0.85 ms** | 1.22 ms |
@@ -155,7 +153,7 @@ The engine runs on any Linux machine with `/dev/kvm`. One daemon, `odr-hostd`, k
 </picture>
 
 <details>
-<summary><strong>Self-hosted quickstart (Ubuntu 24.04 + KVM)</strong></summary>
+<summary><strong>Self-hosted quickstart (on an Ubuntu 24.04 host with KVM)</strong></summary>
 
 **Requirements:** Ubuntu 24.04 on x86-64 with `/dev/kvm`, root, Go 1.26, Rust (`rustup target add x86_64-unknown-linux-musl`), and build tools:
 
@@ -284,6 +282,11 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 
 ## Repository layout and licenses
 
+The microVM engine, daemon, guest agents and image builders are licensed under the [GNU Affero General Public License v3.0](LICENSE): if you run a modified version as a network service, you must make its source available to users of that service. The SDKs, sandbox MCP server and CLI are Apache-2.0, and the CI agent kit is MIT (see each folder's `LICENSE` file). Copyright 1Flow, Inc.
+
+<details>
+<summary><strong>Every folder and its license</strong></summary>
+
 | Folder | What it is | License |
 | --- | --- | --- |
 | [`engine/`](engine/) | Firecracker v1.18.0 patches, Rust guest agent (`blink-guest`), mux protocol, snapshot store, tunnel | AGPL-3.0 |
@@ -294,7 +297,7 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 | [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` and `@blinkdotnew/langchain-blinkvm` (LangChain Deep Agents, Python and JavaScript), `@blinkdotnew/blinkvm-mastra` (Mastra) | MIT |
 | [`mcp/`](mcp/), [`agents/`](agents/), [`plugins/`](plugins/), [`benchmarks/`](benchmarks/), [`examples/`](examples/), [`listings/`](listings/) | `@blinkdotnew/blinkvm-ci-mcp`, agent instructions, the Claude Code plugin, GitHub Actions benchmark data, examples | MIT |
 
-The microVM engine, daemon, guest agents and image builders are licensed under the [GNU Affero General Public License v3.0](LICENSE): if you run a modified version as a network service, you must make its source available to users of that service. The SDKs, sandbox MCP server and CLI are Apache-2.0, and the CI agent kit is MIT (see each folder's `LICENSE` file). Copyright 1Flow, Inc.
+</details>
 
 ---
 
