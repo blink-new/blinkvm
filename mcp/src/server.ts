@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
+import { z } from "zod/v3";
 import { estimateSavings } from "./estimate.js";
 import { ApiError, apiUrl, type Env, type Fetch, maskToken, request, resolveToken, saveCredentials } from "./http.js";
 import { BENCHMARK, BUCKET_KEYS, SCOPE } from "./prices.js";
