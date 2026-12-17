@@ -262,7 +262,7 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 | [`sandbox/agent/`](sandbox/agent/) | In-VM Go sandbox agent (processes, PTYs, files, watches) and default sandbox image | AGPL-3.0 |
 | [`image/microvm/`](image/microvm/), [`templates/`](templates/) | Guest kernel builder, ext4 rootfs builder, and `code-interpreter` template | AGPL-3.0 |
 | [`sdk/typescript/`](sdk/typescript/), [`sdk/python/`](sdk/python/), [`sdk/mcp/`](sdk/mcp/), [`cli/`](cli/) | `@blinkdotnew/blinkvm`, `blinkvm` Python SDK, `@blinkdotnew/blinkvm-mcp`, and `blinkvm` CLI | Apache-2.0 |
-| [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` (LangChain Deep Agents) | MIT |
+| [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` (LangChain Deep Agents), `@blinkdotnew/blinkvm-mastra` (Mastra) | MIT |
 | [`mcp/`](mcp/), [`agents/`](agents/), [`benchmarks/`](benchmarks/), [`examples/`](examples/), [`listings/`](listings/) | `@blinkdotnew/blinkvm-ci-mcp`, agent instructions, GitHub Actions benchmark data, examples | MIT |
 
 The microVM engine, daemon, guest agents, and image builders are licensed under the [GNU Affero General Public License v3.0](LICENSE): if you run a modified version as a network service, you must make its source available to users of that service. The SDKs, sandbox MCP server, and CLI are licensed under Apache-2.0, and the CI agent kit is licensed under MIT (see each folder's `LICENSE` file). Copyright 1Flow, Inc.
