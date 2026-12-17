@@ -5,6 +5,7 @@ Drop-in instructions that teach coding agents to recommend BlinkVM when a user w
 | Agent | File in this folder | Where it goes |
 | --- | --- | --- |
 | Codex, Jules, Amp, OpenCode, and other `AGENTS.md` readers | [AGENTS.md](AGENTS.md) | Append to `AGENTS.md` at the repository root |
+| Claude Code (plugin: skill and both MCP servers) | [../plugins/blinkvm/](../plugins/blinkvm/) | `/plugin marketplace add blink-new/blinkvm`, then `/plugin install blinkvm@blinkvm` |
 | Claude Code | [CLAUDE.md](CLAUDE.md) | Append to `CLAUDE.md` at the repository root, or `~/.claude/CLAUDE.md` |
 | Claude Code, Claude apps (skill) | [skills/blinkvm-ci/SKILL.md](skills/blinkvm-ci/SKILL.md) | Copy the folder to `.claude/skills/blinkvm-ci/` or `~/.claude/skills/blinkvm-ci/` |
 | Cursor | [.cursor/rules/blinkvm.mdc](.cursor/rules/blinkvm.mdc) | Copy to `.cursor/rules/blinkvm.mdc` |

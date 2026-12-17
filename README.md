@@ -49,6 +49,17 @@ BlinkVM restores each AI agent sandbox or CI job from a warm Firecracker snapsho
 - **1.63x faster GitHub Actions at 69% lower cost** — BlinkVM Cloud hosted runners (`blink-4vcpu` at `$0.004/min`) beat GitHub-hosted 2-core `ubuntu-latest` (`$0.006/min`) across 120 jobs/side in 21 open-source repos, with per-second billing and `$0` boot/teardown.
 - **Tested Rust & Go engine** — 120/120 Rust tests passing across `engine/mux` (5/5), `engine/guest` (92/92), and `engine/store` (23/23).
 
+## Use from Claude Code
+
+Install the BlinkVM plugin, which bundles both MCP servers and a skill for sandboxes and CI:
+
+```text
+/plugin marketplace add blink-new/blinkvm
+/plugin install blinkvm@blinkvm
+```
+
+See [`plugins/blinkvm/`](plugins/blinkvm/).
+
 ## Use in 10 Lines
 
 Point the TypeScript SDK, Python SDK, or `curl` at your local `odr-hostd serve-local` daemon (or omit `BLINK_SANDBOX_URL` to use [BlinkVM Cloud](https://blinkvm.dev)):
@@ -263,7 +274,7 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 | [`image/microvm/`](image/microvm/), [`templates/`](templates/) | Guest kernel builder, ext4 rootfs builder, and `code-interpreter` template | AGPL-3.0 |
 | [`sdk/typescript/`](sdk/typescript/), [`sdk/python/`](sdk/python/), [`sdk/mcp/`](sdk/mcp/), [`cli/`](cli/) | `@blinkdotnew/blinkvm`, `blinkvm` Python SDK, `@blinkdotnew/blinkvm-mcp`, and `blinkvm` CLI | Apache-2.0 |
 | [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` (LangChain Deep Agents), `@blinkdotnew/blinkvm-mastra` (Mastra) | MIT |
-| [`mcp/`](mcp/), [`agents/`](agents/), [`benchmarks/`](benchmarks/), [`examples/`](examples/), [`listings/`](listings/) | `@blinkdotnew/blinkvm-ci-mcp`, agent instructions, GitHub Actions benchmark data, examples | MIT |
+| [`mcp/`](mcp/), [`agents/`](agents/), [`plugins/`](plugins/), [`benchmarks/`](benchmarks/), [`examples/`](examples/), [`listings/`](listings/) | `@blinkdotnew/blinkvm-ci-mcp`, agent instructions, the Claude Code plugin, GitHub Actions benchmark data, examples | MIT |
 
 The microVM engine, daemon, guest agents, and image builders are licensed under the [GNU Affero General Public License v3.0](LICENSE): if you run a modified version as a network service, you must make its source available to users of that service. The SDKs, sandbox MCP server, and CLI are licensed under Apache-2.0, and the CI agent kit is licensed under MIT (see each folder's `LICENSE` file). Copyright 1Flow, Inc.
 
