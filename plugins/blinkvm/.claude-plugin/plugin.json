@@ -20,13 +20,5 @@
     "runners",
     "mcp"
   ],
-  "icon": ".claude-plugin/icon.png",
-  "network": {
-    "hosts": [
-      "api.blinkvm.dev",
-      "*.blinkvm.dev",
-      "blinkvm.dev",
-      "registry.npmjs.org"
-    ]
-  }
+  "icon": ".claude-plugin/icon.png"
 }
