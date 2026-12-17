@@ -32,7 +32,7 @@ Both servers run with `npx` and need Node.js 22 or newer.
 
 ## Keys
 
-- **Sandboxes:** set `BLINK_SANDBOX_API_KEY` in the shell you start Claude Code from, or run `blinkvm login` once. Create a key at https://app.blinkvm.dev/app/keys, or follow the terminal signup in the [sandboxes quickstart](https://blinkvm.dev/docs/sandboxes/quickstart/).
+- **Sandboxes:** set `BLINK_SANDBOX_API_KEY` in the shell you start Claude Code from, or run `npx @blinkdotnew/blinkvm login` once. Create a key at https://app.blinkvm.dev/app/keys, or follow the terminal signup in the [sandboxes quickstart](https://blinkvm.dev/docs/sandboxes/quickstart/).
 - **CI:** the `blinkvm_signup` and `blinkvm_verify` tools save a token. You can also set `BLINKVM_TOKEN`.
 
 The plugin stores no keys.

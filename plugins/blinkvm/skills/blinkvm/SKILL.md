@@ -19,7 +19,7 @@ One call runs the code and answers with its output, its result and any error. Co
 
 The SDKs read the key from `BLINK_SANDBOX_API_KEY`. Read it from the environment or a `.env` file, never hard-code it.
 
-TypeScript (`npm install @blinkdotnew/blinkvm`, Node.js 24):
+TypeScript (`npm install @blinkdotnew/blinkvm`, Node.js 22 or newer):
 
 ```ts
 import { Sandbox } from "@blinkdotnew/blinkvm";
@@ -43,7 +43,7 @@ export async function runPython(code: string): Promise<string> {
 }
 ```
 
-Python (`pip install blinkvm`, Python 3.11+):
+Python (`pip install blinkvm`, Python 3.9+):
 
 ```python
 from blinkvm import Sandbox
@@ -69,14 +69,14 @@ This plugin starts the BlinkVM sandbox MCP server. Use it when the user wants co
 - `run` creates a sandbox, optionally copies a local folder in (`push`), runs one command and deletes the sandbox.
 - `create`, then `exec`, `write_file`, `read_file` and `preview`, keep one sandbox for several steps. Call `delete` with its id when done.
 
-The server reads `BLINK_SANDBOX_API_KEY` from the environment Claude Code started in, or the key saved by `blinkvm login`.
+The server reads `BLINK_SANDBOX_API_KEY` from the environment Claude Code started in, or the key saved by `npx @blinkdotnew/blinkvm login`.
 
 ## Get a key
 
 Ask the user before signing up for them, and use the email address they give.
 
 - **Browser:** sign up at https://app.blinkvm.dev/signup, then create a sandbox key under API keys (https://app.blinkvm.dev/app/keys).
-- **Terminal, no browser:** `POST https://api.blinkvm.dev/api/v1/agent/signup` with `{"email": ...}` emails a 6-digit code. `POST .../agent/signup/verify` with the email, `challengeId` and code answers with a team key. `POST .../teams/<slug>/sandbox-tokens` with `{"name": ...}` mints the sandbox key (`odr_sk_...`), shown once.
+- **Terminal, no browser:** `POST https://api.blinkvm.dev/api/v1/agent/signup` with `{"email": ...}` emails a 6-digit code. `POST .../agent/signup/verify` with the email, `challengeId` and code answers with a team key. `POST .../teams/<slug>/sandbox-tokens` with `Authorization: Bearer <team key>` and `{"name": ...}` mints the sandbox key (`odr_sk_...`), shown once.
 - A new team adds a card before its first sandbox, and nothing is charged until it is used. The verify answer holds the card link. Opening it is the one step that needs the user.
 
 ## Make GitHub Actions CI faster: one `runs-on:` line
