@@ -72,6 +72,10 @@ pytest tests/unit_tests
 BLINK_SANDBOX_API_KEY=odr_... pytest tests/integration_tests   # LangChain's standard sandbox tests, live
 ```
 
+## Release
+
+Push a tag `langchain-v<version>` matching `pyproject.toml`; [publish-langchain.yml](../../.github/workflows/publish-langchain.yml) tests, builds and publishes to PyPI with trusted publishing.
+
 ## License
 
 MIT
