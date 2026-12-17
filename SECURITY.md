@@ -14,9 +14,8 @@ fixed. We credit reporters in the advisory unless you ask us not to.
 
 ## Scope
 
-- This repository: the `@blinkdotnew/blinkvm-ci-mcp` MCP server (`mcp/`), the agent instructions (`agents/`), the
-  benchmark workflow (`benchmarks/`) and the examples.
-- The BlinkVM service: https://blinkvm.dev, its API at https://api.blinkvm.dev and the console.
+- This repository: the BlinkVM microVM engine, Firecracker patches, host daemon, guest agents, isolation suite, and image builders (`engine/`, `host/`, `sandbox/`, `image/`, `templates/`), the SDKs, CLI, and sandbox MCP server (`sdk/`, `cli/`), and the CI agent kit (`mcp/`, `agents/`, `benchmarks/`, `examples/`).
+- The BlinkVM Cloud service: https://blinkvm.dev, its API at https://api.blinkvm.dev and the console.
 
 When you test the service, use only an account and sandboxes of your own, never read or change another customer's
 data, and stop and report as soon as you find a problem rather than going further. Do not run denial-of-service tests.

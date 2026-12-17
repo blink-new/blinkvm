@@ -1,0 +1,147 @@
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 0d09a78..98bf4d3 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -304,6 +304,7 @@ fn main_exec() -> Result<(), MainError> {
+         println!("vsock-reset-on-restore");
+         println!("precreate-vcpus");
+         println!("direct-io");
++        println!("clock-advance");
+         return Ok(());
+     }
+ 
+diff --git a/src/vmm/src/arch/x86_64/vm.rs b/src/vmm/src/arch/x86_64/vm.rs
+index c480164..4e09a4f 100644
+--- a/src/vmm/src/arch/x86_64/vm.rs
++++ b/src/vmm/src/arch/x86_64/vm.rs
+@@ -251,6 +251,14 @@ pub struct VmState {
+     ioapic: kvm_irqchip,
+ }
+ 
++impl VmState {
++    /// The host's wall clock (ns since the epoch) when the snapshot's KVM clock was read, if the host recorded it
++    /// (`KVM_CLOCK_REALTIME`, Linux 5.16+). Engine VMM change (patch 0008).
++    pub fn odr_clock_realtime(&self) -> Option<u64> {
++        (self.clock.flags & KVM_CLOCK_REALTIME != 0).then_some(self.clock.realtime)
++    }
++}
++
+ impl fmt::Debug for VmState {
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         f.debug_struct("VmState")
+diff --git a/src/vmm/src/builder.rs b/src/vmm/src/builder.rs
+index 931c040..82995bc 100644
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -510,6 +510,36 @@ pub fn build_microvm_from_snapshot(
+         }
+     }
+ 
++    // Engine VMM change (patch 0008): a VM woken from a checkpoint continues at the host's time, as after a pause.
++    // Its guest counter (the TSC on x86-64) moves on by the time the checkpoint spent on disk, before the timer
++    // deadlines are restored, so a timer due meanwhile fires at once and a later one at its own time.
++    #[allow(unused_mut)]
++    let mut microvm_state = microvm_state;
++    let odr_advance = odr_clock_advance_ns(&microvm_state);
++    #[cfg(target_arch = "x86_64")]
++    if let Some(ns) = odr_advance {
++        let khz = match microvm_state.vcpu_states[0].tsc_khz {
++            Some(khz) => Some(khz),
++            None => vcpus[0].kvm_vcpu.get_tsc_khz().ok(),
++        };
++        if khz.is_none() {
++            crate::logger::warn!("odr clock advance: no TSC frequency; the guest's clock is not moved");
++        }
++        if let Some(khz) = khz {
++            let ticks = u64::try_from(u128::from(ns) * u128::from(khz) / 1_000_000).unwrap_or(u64::MAX);
++            for state in microvm_state.vcpu_states.iter_mut() {
++                for msrs in state.saved_msrs.iter_mut() {
++                    for entry in msrs.as_mut_slice() {
++                        if entry.index == crate::arch::x86_64::generated::msr_index::MSR_IA32_TSC {
++                            entry.data = entry.data.wrapping_add(ticks);
++                        }
++                    }
++                }
++            }
++            odr_timing::mark("clock_advance");
++        }
++    }
++
+     // Restore vcpus kvm state.
+     for (vcpu, state) in vcpus.iter_mut().zip(microvm_state.vcpu_states.iter()) {
+         vcpu.kvm_vcpu
+@@ -519,6 +549,32 @@ pub fn build_microvm_from_snapshot(
+     }
+     odr_timing::mark("vcpu_state");
+ 
++    // Engine VMM change (patch 0008), arm64: the virtual counter, as restored, stands where the snapshot left it. Set it
++    // ahead on every vCPU by the time on disk. KVM's id for the virtual counter is CNTV_CVAL_EL0's encoding
++    // (KVM_REG_ARM_TIMER_CNT, `regs::SYS_CNTV_CVAL_EL0` here); the compare values are absolute, so a timer due
++    // meanwhile fires at once.
++    #[cfg(target_arch = "aarch64")]
++    if let Some(ns) = odr_advance {
++        use crate::arch::aarch64::regs::SYS_CNTV_CVAL_EL0 as KVM_REG_ARM_TIMER_CNT;
++        let freq: u64;
++        // SAFETY: reading the counter frequency is allowed at EL0 and has no side effects.
++        unsafe { std::arch::asm!("mrs {}, cntfrq_el0", out(reg) freq) };
++        let ticks = u64::try_from(u128::from(ns) * u128::from(freq) / 1_000_000_000).unwrap_or(u64::MAX);
++        let mut now = [0u8; 8];
++        match vcpus[0].kvm_vcpu.fd.get_one_reg(KVM_REG_ARM_TIMER_CNT, &mut now) {
++            Ok(_) => {
++                let target = u64::from_le_bytes(now).wrapping_add(ticks).to_le_bytes();
++                for vcpu in &vcpus {
++                    if let Err(err) = vcpu.kvm_vcpu.fd.set_one_reg(KVM_REG_ARM_TIMER_CNT, &target) {
++                        warn!("odr clock advance: vCPU {}: {err}", vcpu.kvm_vcpu.index);
++                    }
++                }
++                odr_timing::mark("clock_advance");
++            }
++            Err(err) => warn!("odr clock advance: cannot read the virtual counter: {err}; the guest's clock is not moved"),
++        }
++    }
++
+     #[cfg(target_arch = "aarch64")]
+     {
+         if clock_realtime {
+@@ -638,6 +694,41 @@ pub(crate) mod odr_timing {
+     }
+ }
+ 
++/// Engine VMM change (patch 0008): how long a checkpoint was on disk, when the snapshot being loaded has the daemon's
++/// `advance-clock` marker next to it (a checkpoint; the daemon refuses a template's image that has one). The marker
++/// holds the host's wall clock, in ns since the epoch, just before the snapshot was taken. On x86-64 the later of the
++/// marker and the snapshot's own KVM clock reading (`KVM_CLOCK_REALTIME`, taken with the vCPUs' state) is used.
++fn odr_clock_advance_ns(#[allow(unused_variables)] state: &MicrovmState) -> Option<u64> {
++    let snapshot = ODR_SNAPSHOT_PATH.lock().ok().and_then(|p| p.clone())?;
++    let path = snapshot.with_file_name("advance-clock");
++    // No mark is a template's image: the clock is left as the snapshot has it. A mark that cannot be used is logged, so a
++    // guest whose clock stands still after a wake is never silent.
++    let text = match std::fs::read_to_string(&path) {
++        Ok(text) => text,
++        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
++        Err(err) => {
++            crate::logger::warn!("odr clock advance: cannot read {}: {err}; the guest's clock is not moved", path.display());
++            return None;
++        }
++    };
++    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
++    // SAFETY: `ts` is a valid timespec for the call to write.
++    if unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts) } != 0 {
++        return None;
++    }
++    let now = u64::try_from(ts.tv_sec).ok()? * 1_000_000_000 + u64::try_from(ts.tv_nsec).ok()?;
++    let Ok(mark) = text.trim().parse::<u64>() else {
++        crate::logger::warn!("odr clock advance: {} holds no time ({:?}); the guest's clock is not moved", path.display(), text.trim());
++        return None;
++    };
++    // On x86-64 the snapshot's own clock reading, taken with the vCPUs' state, is the more exact time; the later of the
++    // two is used, so a mark ahead of the host's clock still moves nothing.
++    #[cfg(target_arch = "x86_64")]
++    let mark = state.vm_state.odr_clock_realtime().map_or(mark, |at| at.max(mark));
++    // A host clock behind the snapshot (a step back, or another host) never moves the guest back.
++    Some(now.saturating_sub(mark))
++}
++
+ /// The snapshot being loaded, so the pre-population list can be found next to it (`working-set.list`).
+ pub(crate) static ODR_SNAPSHOT_PATH: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+ 

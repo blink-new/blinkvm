@@ -1,0 +1,45 @@
+{
+  "name": "@blinkdotnew/blinkvm-mcp",
+  "version": "1.0.4",
+  "description": "MCP server for BlinkVM: create sandboxes, run commands, edit files and open preview URLs from any MCP client.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "blinkvm-mcp": "dist/server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "sandbox",
+    "ai-agents"
+  ],
+  "main": "./dist/server.js",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "dependencies": {
+    "@blinkdotnew/blinkvm": "1.0.4"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blink-new/blinkvm.git",
+    "directory": "sdk/mcp"
+  },
+  "homepage": "https://blinkvm.dev",
+  "bugs": {
+    "url": "https://blinkvm.dev/docs/troubleshooting/",
+    "email": "support@blinkvm.dev"
+  },
+  "author": "BlinkVM <support@blinkvm.dev>",
+  "mcpName": "dev.blinkvm/sandbox"
+}

@@ -1,0 +1,27 @@
+--- a/resources/seccomp/x86_64-unknown-linux-musl.json
++++ b/resources/seccomp/x86_64-unknown-linux-musl.json
+@@ -696,11 +696,24 @@
+             },
+             {
+                 "syscall": "ioctl",
++                "comment": "Engine patch 0001: fill KVM's page tables for a recorded working set after a snapshot load",
+                 "args": [
+                     {
+                         "index": 1,
+                         "type": "dword",
+                         "op": "eq",
++                        "val": 3225464533,
++                        "comment": "KVM_PRE_FAULT_MEMORY"
++                    }
++                ]
++            },
++            {
++                "syscall": "ioctl",
++                "args": [
++                    {
++                        "index": 1,
++                        "type": "dword",
++                        "op": "eq",
+                         "val": 3255348834,
+                         "comment": "KVM_GET_IRQCHIP"
+                     }

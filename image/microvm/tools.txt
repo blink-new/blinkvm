@@ -1,0 +1,62 @@
+# What a job finds on the per-job machine, so a pool VM must have it too: the compatibility check's list
+# (compat/image-check.yml). check-tools.sh fails the pool root filesystem's build when any entry is missing.
+#
+#   cmd NAME [ARCH]   an executable on the job's PATH (the PATH in /etc/environment)
+#   path GLOB [ARCH]  a file or directory
+#
+# ARCH (x86_64 or aarch64) limits an entry to one architecture.
+
+# Languages
+cmd node
+cmd npm
+cmd yarn
+cmd corepack
+cmd python
+cmd python3
+cmd pipx
+cmd go
+cmd java
+cmd mvn
+cmd dotnet
+cmd ruby
+cmd gem
+cmd bundle
+cmd php
+cmd composer
+cmd cargo
+cmd rustc
+cmd pwsh
+cmd bazel
+cmd gcc
+cmd clang
+cmd cmake
+cmd ninja
+path /opt/hostedtoolcache/Python/3.13*
+
+# CLIs
+cmd gh
+cmd aws
+cmd kubectl
+cmd helm
+cmd kind
+cmd yq
+cmd jq
+cmd git-lfs
+cmd zstd
+
+# Browsers and drivers
+cmd google-chrome x86_64
+cmd chromedriver x86_64
+cmd firefox
+cmd geckodriver
+path /opt/ms-playwright
+
+# Android SDK
+path /usr/local/lib/android/sdk/platforms x86_64
+path /usr/local/lib/android/sdk/build-tools x86_64
+
+# Databases, Docker and packages
+cmd mysql
+cmd psql
+cmd docker
+path /var/lib/apt/lists/*_Packages

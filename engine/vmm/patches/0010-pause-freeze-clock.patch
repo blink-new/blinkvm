@@ -1,0 +1,620 @@
+diff --git a/resources/seccomp/x86_64-unknown-linux-musl.json b/resources/seccomp/x86_64-unknown-linux-musl.json
+index 2aebc17..8520f16 100644
+--- a/resources/seccomp/x86_64-unknown-linux-musl.json
++++ b/resources/seccomp/x86_64-unknown-linux-musl.json
+@@ -731,6 +731,18 @@
+                     }
+                 ]
+             },
++            {
++                "syscall": "ioctl",
++                "args": [
++                    {
++                        "index": 1,
++                        "type": "dword",
++                        "op": "eq",
++                        "val": 1076932219,
++                        "comment": "KVM_SET_CLOCK, engine VMM change (patch 0010): sets the KVM clock back after a frozen pause"
++                    }
++                ]
++            },
+             {
+                 "syscall": "ioctl",
+                 "args": [
+@@ -1522,6 +1534,42 @@
+                     }
+                 ]
+             },
++            {
++                "syscall": "ioctl",
++                "args": [
++                    {
++                        "index": 1,
++                        "type": "dword",
++                        "op": "eq",
++                        "val": 1074310793,
++                        "comment": "KVM_SET_MSRS, engine VMM change (patch 0010): re-arms a paused vCPU's TSC deadline after a frozen pause"
++                    }
++                ]
++            },
++            {
++                "syscall": "ioctl",
++                "args": [
++                    {
++                        "index": 1,
++                        "type": "dword",
++                        "op": "eq",
++                        "val": 1075359457,
++                        "comment": "KVM_SET_DEVICE_ATTR, engine VMM change (patch 0010): sets a paused vCPU's TSC offset after a frozen pause"
++                    }
++                ]
++            },
++            {
++                "syscall": "ioctl",
++                "args": [
++                    {
++                        "index": 1,
++                        "type": "dword",
++                        "op": "eq",
++                        "val": 1075359458,
++                        "comment": "KVM_GET_DEVICE_ATTR, engine VMM change (patch 0010): reads a paused vCPU's TSC offset"
++                    }
++                ]
++            },
+             {
+                 "syscall": "ioctl",
+                 "args": [
+diff --git a/src/firecracker/src/api_server/request/snapshot.rs b/src/firecracker/src/api_server/request/snapshot.rs
+index ae99b53..918e292 100644
+--- a/src/firecracker/src/api_server/request/snapshot.rs
++++ b/src/firecracker/src/api_server/request/snapshot.rs
+@@ -47,6 +47,7 @@ pub(crate) fn parse_patch_vm_state(body: &Body) -> Result<ParsedRequest, Request
+     let vm = serde_json::from_slice::<Vm>(body.raw())?;
+ 
+     match vm.state {
++        VmState::Paused if vm.odr_freeze_clock => Ok(ParsedRequest::new_sync(VmmAction::OdrPauseFrozen)),
+         VmState::Paused => Ok(ParsedRequest::new_sync(VmmAction::Pause)),
+         VmState::Resumed => Ok(ParsedRequest::new_sync(VmmAction::Resume)),
+     }
+diff --git a/src/firecracker/src/api_server_adapter.rs b/src/firecracker/src/api_server_adapter.rs
+index 410ccb3..79f9942 100644
+--- a/src/firecracker/src/api_server_adapter.rs
++++ b/src/firecracker/src/api_server_adapter.rs
+@@ -95,7 +95,8 @@ impl ApiServerAdapter {
+ 
+     fn handle_request(&mut self, event_manager: &mut EventManager) {
+         if let Some(api_request) = self.request.take() {
+-            let request_is_pause = *api_request == VmmAction::Pause;
++            // Engine VMM change (patch 0010): a frozen pause holds device emulation too, as a pause does.
++            let request_is_pause = matches!(*api_request, VmmAction::Pause | VmmAction::OdrPauseFrozen);
+             self._handle_request(*api_request, event_manager);
+ 
+             // If the latest req is a pause request, temporarily switch to a mode where we
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 3b1c525..30fccc7 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -305,6 +305,8 @@ fn main_exec() -> Result<(), MainError> {
+         println!("precreate-vcpus");
+         println!("direct-io");
+         println!("clock-advance");
++        #[cfg(target_arch = "x86_64")]
++        println!("pause-freeze-clock");
+         println!("op-runs");
+         return Ok(());
+     }
+diff --git a/src/vmm/src/arch/x86_64/vcpu.rs b/src/vmm/src/arch/x86_64/vcpu.rs
+index 26c82dd..dcd32fd 100644
+--- a/src/vmm/src/arch/x86_64/vcpu.rs
++++ b/src/vmm/src/arch/x86_64/vcpu.rs
+@@ -380,6 +380,90 @@ impl KvmVcpu {
+         }
+     }
+ 
++    /// Engine VMM change (patch 0010): this paused vCPU's TSC and its TSC offset (`KVM_VCPU_TSC_OFFSET`, the value KVM
++    /// adds to the host's counter), read back to back.
++    pub fn odr_read_tsc(&self) -> Result<(u64, u64), KvmVcpuError> {
++        let mut msrs = Msrs::from_entries(&[kvm_bindings::kvm_msr_entry {
++            index: MSR_IA32_TSC,
++            ..Default::default()
++        }])?;
++        if self.fd.get_msrs(&mut msrs).map_err(KvmVcpuError::VcpuGetMsrs)? != 1 {
++            return Err(KvmVcpuError::VcpuGetMsr(MSR_IA32_TSC));
++        }
++        let tsc = msrs.as_slice()[0].data;
++        Ok((tsc, self.odr_tsc_offset()?))
++    }
++
++    fn odr_tsc_offset(&self) -> Result<u64, KvmVcpuError> {
++        use std::os::fd::AsRawFd;
++        let mut offset: u64 = 0;
++        let attr = kvm_bindings::kvm_device_attr {
++            group: kvm_bindings::KVM_VCPU_TSC_CTRL,
++            attr: u64::from(kvm_bindings::KVM_VCPU_TSC_OFFSET),
++            addr: std::ptr::addr_of_mut!(offset) as u64,
++            ..Default::default()
++        };
++        // KVM_GET_DEVICE_ATTR, _IOW(KVMIO, 0xe2, struct kvm_device_attr): kvm-ioctls 0.25 has no wrapper for vCPUs.
++        // SAFETY: the fd is this vCPU's, attr is a valid kvm_device_attr whose addr points at a live u64 KVM writes.
++        let ret = unsafe { libc::ioctl(self.fd.as_raw_fd(), 0x4018_aee2 as _, std::ptr::addr_of!(attr)) };
++        if ret != 0 {
++            return Err(KvmVcpuError::VcpuGetTsc(kvm_ioctls::Error::last()));
++        }
++        Ok(offset)
++    }
++
++    /// Engine VMM change (patch 0010): sets this paused vCPU's TSC offset to `offset` (`KVM_VCPU_TSC_OFFSET`, matched by
++    /// KVM as one synchronized write when every vCPU gets the same value), reads it back, then writes its TSC deadline
++    /// back so KVM re-arms the deadline timer against the counter as moved.
++    pub fn odr_set_tsc_offset(&self, offset: u64) -> Result<(), KvmVcpuError> {
++        let mut deadline = Msrs::from_entries(&[kvm_bindings::kvm_msr_entry {
++            index: MSR_IA32_TSC_DEADLINE,
++            ..Default::default()
++        }])?;
++        if self
++            .fd
++            .get_msrs(&mut deadline)
++            .map_err(KvmVcpuError::VcpuGetMsrs)?
++            != 1
++        {
++            return Err(KvmVcpuError::VcpuGetMsr(MSR_IA32_TSC_DEADLINE));
++        }
++        let deadline = deadline.as_slice()[0].data;
++        let value = offset;
++        let attr = kvm_bindings::kvm_device_attr {
++            group: kvm_bindings::KVM_VCPU_TSC_CTRL,
++            attr: u64::from(kvm_bindings::KVM_VCPU_TSC_OFFSET),
++            addr: std::ptr::addr_of!(value) as u64,
++            ..Default::default()
++        };
++        // KVM_SET_DEVICE_ATTR, _IOW(KVMIO, 0xe1, struct kvm_device_attr): kvm-ioctls 0.25 wraps it for arm64 vCPUs only.
++        // SAFETY: the fd is this vCPU's, attr is a valid kvm_device_attr whose addr points at a live u64 KVM reads.
++        let ret = unsafe {
++            libc::ioctl(
++                std::os::fd::AsRawFd::as_raw_fd(&self.fd),
++                0x4018_aee1 as _,
++                std::ptr::addr_of!(attr),
++            )
++        };
++        if ret != 0 {
++            return Err(KvmVcpuError::VcpuSetMsrs(kvm_ioctls::Error::last()));
++        }
++        if self.odr_tsc_offset()? != offset {
++            return Err(KvmVcpuError::VcpuSetMsrsIncomplete);
++        }
++        if deadline != 0 {
++            let set = Msrs::from_entries(&[kvm_bindings::kvm_msr_entry {
++                index: MSR_IA32_TSC_DEADLINE,
++                data: deadline,
++                ..Default::default()
++            }])?;
++            if self.fd.set_msrs(&set).map_err(KvmVcpuError::VcpuSetMsrs)? != 1 {
++                return Err(KvmVcpuError::VcpuSetMsrsIncomplete);
++            }
++        }
++        Ok(())
++    }
++
+     /// Get the current TSC frequency for this vCPU.
+     ///
+     /// # Errors
+diff --git a/src/vmm/src/lib.rs b/src/vmm/src/lib.rs
+index 479291b..d1b0838 100644
+--- a/src/vmm/src/lib.rs
++++ b/src/vmm/src/lib.rs
+@@ -113,6 +113,50 @@ pub mod vmm_config;
+ /// Module with virtual state structs.
+ pub mod vstate;
+ 
++/// Engine VMM change (patch 0010): what a pause with the clock frozen saved for the next resume to put back. One VM
++/// per process, so one slot; a plain pause empties it, a resume takes it.
++pub(crate) mod odr_freeze {
++    use std::sync::Mutex;
++
++    /// The guest's clock as a frozen pause left it.
++    #[derive(Debug)]
++    pub struct Frozen {
++        /// Every vCPU's TSC at the pause, in vCPU order.
++        #[cfg(target_arch = "x86_64")]
++        pub tscs: Vec<u64>,
++        /// The TSC offset every vCPU had at the pause.
++        #[cfg(target_arch = "x86_64")]
++        pub offset: u64,
++        /// The KVM clock at the pause.
++        #[cfg(target_arch = "x86_64")]
++        pub clock: kvm_bindings::kvm_clock_data,
++    }
++
++    static SLOT: Mutex<Option<Frozen>> = Mutex::new(None);
++    /// A restore that failed part way: the vCPUs' counters may disagree, so the VM never runs again.
++    static POISONED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++    pub fn poison() {
++        POISONED.store(true, std::sync::atomic::Ordering::SeqCst);
++    }
++
++    pub fn poisoned() -> bool {
++        POISONED.load(std::sync::atomic::Ordering::SeqCst)
++    }
++
++    pub fn set(frozen: Frozen) {
++        *SLOT.lock().expect("odr freeze slot") = Some(frozen);
++    }
++
++    pub fn clear() {
++        *SLOT.lock().expect("odr freeze slot") = None;
++    }
++
++    pub fn take() -> Option<Frozen> {
++        SLOT.lock().expect("odr freeze slot").take()
++    }
++}
++
+ /// Module with initrd.
+ pub mod initrd;
+ 
+@@ -222,6 +266,9 @@ pub const HTTP_MAX_PAYLOAD_SIZE: usize = 51200;
+ /// have permissions to open the KVM fd).
+ #[derive(Debug, thiserror::Error, displaydoc::Display)]
+ pub enum VmmError {
++    /// Engine VMM change (patch 0010): the guest's clock could not be put back after a frozen pause, so the VM stays
++    /// paused: {0}
++    OdrFreezeClock(String),
+     #[cfg(target_arch = "aarch64")]
+     /// Invalid command line error.
+     Cmdline,
+@@ -480,12 +527,51 @@ impl Vmm {
+             .vm
+             .as_kvm()
+             .ok_or_else(|| VmmError::NotSupportedOnVmType(self.vm.type_name()))?;
++        // Engine VMM change (patch 0010): a VM paused with its clock frozen resumes with its TSC and KVM clock where
++        // they stood at the pause, or not at all (the error leaves it paused; its owner destroys it).
++        if crate::odr_freeze::poisoned() {
++            return Err(VmmError::OdrFreezeClock(String::from(
++                "an earlier restore failed part way; this VM must not run",
++            )));
++        }
++        if let Some(frozen) = crate::odr_freeze::take() {
++            #[cfg(target_arch = "x86_64")]
++            if let Err(err) = kvm_vm.odr_restore_clock(&frozen.tscs, frozen.offset, &frozen.clock) {
++                crate::odr_freeze::poison();
++                return Err(VmmError::OdrFreezeClock(err));
++            }
++            #[cfg(not(target_arch = "x86_64"))]
++            let _ = frozen;
++        }
+         self.device_manager.kick_virtio_devices();
+         kvm_vm.resume_vcpus()?;
+         self.instance_info.state = VmState::Running;
+         Ok(())
+     }
+ 
++    /// Engine VMM change (patch 0010): on a paused VM, saves every vCPU's TSC and the KVM clock for the next resume to
++    /// put back. A clock that cannot be saved is logged and leaves a plain pause; arm64 always does.
++    pub fn odr_freeze_clock(&mut self) {
++        crate::odr_freeze::clear();
++        #[cfg(target_arch = "x86_64")]
++        {
++            let Some(kvm_vm) = self.vm.as_kvm() else {
++                crate::logger::warn!("odr freeze clock: not a KVM VM; the clock keeps time");
++                return;
++            };
++            match kvm_vm.odr_save_clock() {
++                Ok((tscs, offset, clock)) => crate::odr_freeze::set(crate::odr_freeze::Frozen {
++                    tscs,
++                    offset,
++                    clock,
++                }),
++                Err(err) => crate::logger::warn!("odr freeze clock: {err}; the clock keeps time"),
++            }
++        }
++        #[cfg(not(target_arch = "x86_64"))]
++        crate::logger::warn!("odr freeze clock: x86-64 only; the clock keeps time");
++    }
++
+     /// Sends a pause command to the vCPUs.
+     pub fn pause_vm(&mut self) -> Result<(), VmmError> {
+         let kvm_vm = self
+diff --git a/src/vmm/src/rpc_interface.rs b/src/vmm/src/rpc_interface.rs
+index c2c97ed..098c384 100644
+--- a/src/vmm/src/rpc_interface.rs
++++ b/src/vmm/src/rpc_interface.rs
+@@ -100,6 +100,9 @@ pub enum VmmAction {
+     PatchMMDS(Value),
+     /// Pause the guest, by pausing the microVM VCPUs.
+     Pause,
++    /// Engine VMM change (patch 0010): pause the guest with its clock standing still while it is paused; the next
++    /// resume puts the guest's TSC and KVM clock back where they stood at the pause.
++    OdrPauseFrozen,
+     /// Repopulate the MMDS contents.
+     PutMMDS(Value),
+     /// Configure the guest vCPU features.
+@@ -522,6 +525,7 @@ impl<'a> PrebootApiController<'a> {
+             CreateSnapshot(_)
+             | FlushMetrics
+             | Pause
++            | OdrPauseFrozen
+             | Resume
+             | GetBalloonStats
+             | GetMemoryHotplugStatus
+@@ -829,6 +833,7 @@ impl RuntimeApiController {
+                 .hot_unplug_device(device_id, event_manager)
+                 .map(|()| VmmData::Empty),
+             Pause => self.pause(),
++            OdrPauseFrozen => self.odr_pause_frozen(),
+             PutMMDS(value) => mmds_put_data(
+                 self.vmm
+                     .lock()
+@@ -924,6 +929,8 @@ impl RuntimeApiController {
+     pub fn pause(&mut self) -> Result<VmmData, VmmActionError> {
+         let pause_start_us = get_time_us(ClockType::Monotonic);
+ 
++        // Engine VMM change (patch 0010): a plain pause keeps time, as before.
++        crate::odr_freeze::clear();
+         self.vmm.lock().expect("Poisoned lock").pause_vm()?;
+ 
+         let elapsed_time_us =
+@@ -933,6 +940,22 @@ impl RuntimeApiController {
+         Ok(VmmData::Empty)
+     }
+ 
++    /// Engine VMM change (patch 0010): pauses the microVM, then saves every vCPU's TSC and the KVM clock so the next
++    /// resume puts them back: the guest's clock stands still while it is paused. A clock that cannot be saved leaves a
++    /// plain pause (it keeps time), which is logged.
++    pub fn odr_pause_frozen(&mut self) -> Result<VmmData, VmmActionError> {
++        let pause_start_us = get_time_us(ClockType::Monotonic);
++        crate::odr_freeze::clear();
++        let mut vmm = self.vmm.lock().expect("Poisoned lock");
++        vmm.pause_vm()?;
++        vmm.odr_freeze_clock();
++        drop(vmm);
++        let elapsed_time_us =
++            update_metric_with_elapsed_time(&METRICS.latencies_us.vmm_pause_vm, pause_start_us);
++        info!("'pause vm (clock frozen)' VMM action took {} us.", elapsed_time_us);
++        Ok(VmmData::Empty)
++    }
++
+     /// Resumes the microVM by resuming the vCPUs.
+     pub fn resume(&mut self) -> Result<VmmData, VmmActionError> {
+         let resume_start_us = get_time_us(ClockType::Monotonic);
+@@ -1279,6 +1302,7 @@ mod tests {
+ 
+         check_unsupported(preboot_request(VmmAction::FlushMetrics));
+         check_unsupported(preboot_request(VmmAction::Pause));
++        check_unsupported(preboot_request(VmmAction::OdrPauseFrozen));
+         check_unsupported(preboot_request(VmmAction::Resume));
+         check_unsupported(preboot_request(VmmAction::GetBalloonStats));
+         check_unsupported(preboot_request(VmmAction::UpdateBalloon(
+diff --git a/src/vmm/src/vmm_config/snapshot.rs b/src/vmm/src/vmm_config/snapshot.rs
+index 8e0d028..4ba90b6 100644
+--- a/src/vmm/src/vmm_config/snapshot.rs
++++ b/src/vmm/src/vmm_config/snapshot.rs
+@@ -190,4 +190,8 @@ pub enum VmState {
+ pub struct Vm {
+     /// The microVM state, which can be `paused` or `resumed`.
+     pub state: VmState,
++    /// Engine VMM change (patch 0010): with `state: Paused`, the guest's clock stands still while the VM is paused, as
++    /// in a snapshot: the next resume puts every vCPU's TSC and the KVM clock back where they stood at the pause.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub odr_freeze_clock: bool,
+ }
+diff --git a/src/vmm/src/vstate/vcpu.rs b/src/vmm/src/vstate/vcpu.rs
+index 5af0b76..3918c7f 100644
+--- a/src/vmm/src/vstate/vcpu.rs
++++ b/src/vmm/src/vstate/vcpu.rs
+@@ -301,6 +301,14 @@ impl Vcpu {
+                     )))
+                     .expect("vcpu channel unexpectedly closed");
+             }
++            // Engine VMM change (patch 0010): the TSC is read and set only while the vCPU is paused.
++            Ok(VcpuEvent::OdrReadTsc) | Ok(VcpuEvent::OdrSetTscOffset(_)) => {
++                self.response_sender
++                    .send(VcpuResponse::NotAllowed(String::from(
++                        "the TSC is read and set only while paused",
++                    )))
++                    .expect("vcpu channel unexpectedly closed");
++            }
+             Ok(VcpuEvent::Finish) => return VcpuRunState::Finished,
+             // Unhandled exit of the other end.
+             Err(TryRecvError::Disconnected) => {
+@@ -371,6 +379,36 @@ impl Vcpu {
+ 
+                 VcpuRunState::Paused
+             }
++            // Engine VMM change (patch 0010).
++            Ok(VcpuEvent::OdrReadTsc) => {
++                #[cfg(target_arch = "x86_64")]
++                let response = match self.kvm_vcpu.odr_read_tsc() {
++                    Ok((tsc, offset)) => VcpuResponse::OdrTsc(tsc, offset),
++                    Err(err) => VcpuResponse::Error(VcpuError::VcpuResponse(err)),
++                };
++                #[cfg(not(target_arch = "x86_64"))]
++                let response = VcpuResponse::NotAllowed(String::from("x86-64 only"));
++                self.response_sender
++                    .send(response)
++                    .expect("vcpu channel unexpectedly closed");
++                VcpuRunState::Paused
++            }
++            Ok(VcpuEvent::OdrSetTscOffset(offset)) => {
++                #[cfg(target_arch = "x86_64")]
++                let response = match self.kvm_vcpu.odr_set_tsc_offset(offset) {
++                    Ok(()) => VcpuResponse::OdrTscSet,
++                    Err(err) => VcpuResponse::Error(VcpuError::VcpuResponse(err)),
++                };
++                #[cfg(not(target_arch = "x86_64"))]
++                let response = {
++                    let _ = offset;
++                    VcpuResponse::NotAllowed(String::from("x86-64 only"))
++                };
++                self.response_sender
++                    .send(response)
++                    .expect("vcpu channel unexpectedly closed");
++                VcpuRunState::Paused
++            }
+             Ok(VcpuEvent::Finish) => VcpuRunState::Finished,
+             // Unhandled exit of the other end.
+             Err(_) => {
+@@ -542,6 +580,10 @@ pub enum VcpuEvent {
+     SaveState,
+     /// Event to dump CPU configuration of a paused Vcpu.
+     DumpCpuConfig,
++    /// Engine VMM change (patch 0010): read a paused vCPU's TSC and TSC offset.
++    OdrReadTsc,
++    /// Engine VMM change (patch 0010): set a paused vCPU's TSC offset, then re-arm its TSC deadline timer.
++    OdrSetTscOffset(u64),
+ }
+ 
+ /// List of responses that the Vcpu reports.
+@@ -556,6 +598,10 @@ pub enum VcpuResponse {
+     Paused,
+     /// Vcpu is resumed.
+     Resumed,
++    /// Engine VMM change (patch 0010): the vCPU's TSC and TSC offset.
++    OdrTsc(u64, u64),
++    /// Engine VMM change (patch 0010): the vCPU's TSC offset was set and read back.
++    OdrTscSet,
+     /// Vcpu state is saved.
+     SavedState(Box<VcpuState>),
+     /// Vcpu is in the state where CPU config is dumped.
+@@ -573,6 +619,8 @@ impl fmt::Debug for VcpuResponse {
+             Error(err) => write!(f, "VcpuResponse::Error({:?})", err),
+             NotAllowed(reason) => write!(f, "VcpuResponse::NotAllowed({})", reason),
+             DumpedCpuConfig(_) => write!(f, "VcpuResponse::DumpedCpuConfig"),
++            OdrTsc(tsc, offset) => write!(f, "VcpuResponse::OdrTsc({tsc}, {offset:#x})"),
++            OdrTscSet => write!(f, "VcpuResponse::OdrTscSet"),
+         }
+     }
+ }
+@@ -841,11 +889,12 @@ pub(crate) mod tests {
+             use crate::VcpuResponse::*;
+             // Guard match with no wildcard to make sure we catch new enum variants.
+             match self {
+-                Paused | Resumed | Exited(_) => (),
++                Paused | Resumed | Exited(_) | OdrTsc(..) | OdrTscSet => (),
+                 Error(_) | NotAllowed(_) | SavedState(_) | DumpedCpuConfig(_) => (),
+             };
+             match (self, other) {
+-                (Paused, Paused) | (Resumed, Resumed) => true,
++                (Paused, Paused) | (Resumed, Resumed) | (OdrTscSet, OdrTscSet) => true,
++                (OdrTsc(a, b), OdrTsc(c, d)) => a == c && b == d,
+                 (Exited(code), Exited(other_code)) => code == other_code,
+                 (NotAllowed(_), NotAllowed(_))
+                 | (SavedState(_), SavedState(_))
+diff --git a/src/vmm/src/vstate/vm.rs b/src/vmm/src/vstate/vm.rs
+index 4c61c83..92e5294 100644
+--- a/src/vmm/src/vstate/vm.rs
++++ b/src/vmm/src/vstate/vm.rs
+@@ -330,6 +330,113 @@ impl KvmVm {
+         Ok(())
+     }
+ 
++    /// Engine VMM change (patch 0010): sends `event` to every paused vCPU and collects their answers, in vCPU order.
++    #[cfg(target_arch = "x86_64")]
++    fn odr_vcpu_round(&self, event: impl Fn(usize) -> crate::VcpuEvent) -> Result<Vec<crate::VcpuResponse>, String> {
++        let mut handles = self.vcpus_handles();
++        for (i, handle) in handles.iter_mut().enumerate() {
++            handle
++                .send_event(event(i))
++                .map_err(|err| format!("vCPU {i}: {err}"))?;
++        }
++        handles
++            .iter()
++            .enumerate()
++            .map(|(i, handle)| {
++                handle
++                    .response_receiver()
++                    .recv_timeout(crate::RECV_TIMEOUT_SEC)
++                    .map_err(|err| format!("vCPU {i}: {err}"))
++            })
++            .collect()
++    }
++
++    /// Engine VMM change (patch 0010): every paused vCPU's TSC, and the TSC offset they all share (an error if they do
++    /// not: the guest's counters must already agree).
++    #[cfg(target_arch = "x86_64")]
++    fn odr_read_tscs(&self) -> Result<(Vec<u64>, u64), String> {
++        let mut tscs = Vec::new();
++        let mut shared: Option<u64> = None;
++        for (i, response) in self.odr_vcpu_round(|_| crate::VcpuEvent::OdrReadTsc)?.into_iter().enumerate() {
++            match response {
++                crate::VcpuResponse::OdrTsc(tsc, offset) => {
++                    if shared.is_some_and(|o| o != offset) {
++                        return Err(format!("vCPU {i}'s TSC offset {offset:#x} is not vCPU 0's"));
++                    }
++                    shared = Some(offset);
++                    tscs.push(tsc);
++                }
++                other => return Err(format!("vCPU {i}: TSC not read: {other:?}")),
++            }
++        }
++        shared.map(|o| (tscs, o)).ok_or_else(|| String::from("no vCPUs"))
++    }
++
++    /// Engine VMM change (patch 0010): on a paused VM, every vCPU's TSC, their shared TSC offset and the KVM clock, for
++    /// a later resume to put back.
++    #[cfg(target_arch = "x86_64")]
++    pub fn odr_save_clock(&self) -> Result<(Vec<u64>, u64, kvm_bindings::kvm_clock_data), String> {
++        let (tscs, offset) = self.odr_read_tscs()?;
++        let clock = self.fd().get_clock().map_err(|err| format!("KVM clock not read: {err}"))?;
++        Ok((tscs, offset, clock))
++    }
++
++    /// Engine VMM change (patch 0010): on a VM paused with its clock frozen, moves the guest's counters back by the
++    /// ticks they gained since the pause: every vCPU gets the same new TSC offset (set, then read back to the value), so
++    /// the counters agree and resume at the latest value they had at the pause, never before it. Then sets the KVM clock
++    /// back to its value at the pause. The guest resumes as after a snapshot restore. Any error leaves the VM paused for
++    /// its owner to destroy (a vCPU may have moved alone).
++    #[cfg(target_arch = "x86_64")]
++    pub fn odr_restore_clock(
++        &self,
++        tscs: &[u64],
++        offset: u64,
++        clock: &kvm_bindings::kvm_clock_data,
++    ) -> Result<(), String> {
++        let (now, current) = self.odr_read_tscs()?;
++        if now.len() != tscs.len() {
++            return Err(format!("{} saved TSCs for {} vCPUs", tscs.len(), now.len()));
++        }
++        if current != offset {
++            return Err(String::from("the TSC offset changed while the VM was paused"));
++        }
++        // The counters share one offset, so they read one timeline sampled at different instants: take back the time
++        // between the latest pause sample and the earliest resume sample, and every vCPU then starts at or past the
++        // latest value the guest could have seen.
++        let latest_saved = tscs.iter().copied().max().unwrap_or(0);
++        let earliest_now = now.iter().copied().min().unwrap_or(0);
++        if earliest_now <= latest_saved {
++            return Ok(());
++        }
++        let gained = earliest_now - latest_saved;
++        let moved = offset.wrapping_sub(gained);
++        for (i, response) in self
++            .odr_vcpu_round(|_| crate::VcpuEvent::OdrSetTscOffset(moved))?
++            .into_iter()
++            .enumerate()
++        {
++            if !matches!(response, crate::VcpuResponse::OdrTscSet) {
++                return Err(format!("vCPU {i}: TSC offset not set: {response:?}"));
++            }
++        }
++        let (after, check) = self.odr_read_tscs()?;
++        if check != moved {
++            return Err(String::from("the vCPUs' TSC offset is not the one set"));
++        }
++        if after.iter().any(|a| *a < latest_saved) {
++            return Err(String::from("a vCPU's TSC is before the guest's last value at the pause"));
++        }
++        let mut at_pause = *clock;
++        at_pause.flags = 0;
++        at_pause.realtime = 0;
++        at_pause.host_tsc = 0;
++        self.fd()
++            .set_clock(&at_pause)
++            .map_err(|err| format!("KVM clock not set: {err}"))?;
++        info!("odr freeze clock: the guest's clock stood still ({gained} TSC ticks taken back)");
++        Ok(())
++    }
++
+     /// Sends a resume event to all vCPUs and waits for acknowledgement.
+     pub fn resume_vcpus(&self) -> Result<(), crate::VmmError> {
+         let mut handles = self.vcpus_handles();

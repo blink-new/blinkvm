@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "blinkvm"
+version = "1.0.4"
+description = "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum. The Python SDK: Sandbox.create, commands, files, terminals, templates, and the blinkvm CLI."
+license = "Apache-2.0"
+requires-python = ">=3.9"
+dependencies = ["httpx>=0.27", "websockets>=14"]
+readme = "README.md"
+keywords = ["sandbox", "ai-agents", "code-execution", "code-interpreter", "microvm", "mcp", "cli"]
+authors = [{ name = "BlinkVM", email = "support@blinkvm.dev" }]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://blinkvm.dev"
+Documentation = "https://blinkvm.dev/docs/sdks/"
+Changelog = "https://blinkvm.dev/docs/changelog/"
+Issues = "https://blinkvm.dev/docs/troubleshooting/"
+
+[project.scripts]
+blinkvm = "blinkvm._cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blinkvm"]
+# The release workflow puts the platform's CLI binary here before building that platform's wheel.
+artifacts = ["src/blinkvm/bin/*"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["src/blinkvm/bin", "tests", "examples"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "dev.blinkvm/sandbox",
+  "title": "BlinkVM sandboxes",
+  "description": "Create BlinkVM sandboxes, run commands, edit files and open preview URLs from any MCP client.",
+  "version": "1.0.4",
+  "websiteUrl": "https://blinkvm.dev/docs/mcp/",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@blinkdotnew/blinkvm-mcp",
+      "version": "1.0.4",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BLINK_SANDBOX_API_KEY",
+          "description": "BlinkVM API key or scoped token. Not needed after `blinkvm login` on the same machine.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "SANDBOX_ID",
+          "description": "Optional sandbox the tools use when a call names none.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

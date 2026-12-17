@@ -1,0 +1,8 @@
+{
+  "comment": "Image signature test vector (engine/store/src/sign.rs, src/fastpath/imagesign.ts). Ed25519 is deterministic: any implementation that signs these claims with this seed must produce this token. kid is the first 16 characters of the public key.",
+  "seed_hex": "0707070707070707070707070707070707070707070707070707070707070707",
+  "public_key_base64url": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+  "claims_json": "{\"kid\":\"6kpsY-KcUgq-9VB7\",\"domain\":\"t:team_1\",\"image\":\"ci-4cpu\",\"manifest\":\"4f0c1d2e3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5\",\"iat\":1797000000}",
+  "token": "img1.eyJraWQiOiI2a3BzWS1LY1VncS05VkI3IiwiZG9tYWluIjoidDp0ZWFtXzEiLCJpbWFnZSI6ImNpLTRjcHUiLCJtYW5pZmVzdCI6IjRmMGMxZDJlM2E0YjVjNmQ3ZThmOTBhMWIyYzNkNGU1ZjYwNzE4MjkzYTRiNWM2ZDdlOGY5MGExYjJjM2Q0ZTUiLCJpYXQiOjE3OTcwMDAwMDB9.PQCuGApbN95_5VQlQMUkzLlJLVrtq6y6wDWDznxDOvxJdQn4bSeHOMeDKwrmRYFoAS83ov24aHWZ4nqutDq7Bw",
+  "kid": "6kpsY-KcUgq-9VB7"
+}

@@ -1,0 +1,69 @@
+{
+  "name": "@blinkdotnew/blinkvm",
+  "version": "1.0.4",
+  "description": "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum. The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the blinkvm CLI.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/main.js",
+  "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js",
+      "default": "./dist/main.js"
+    },
+    "./native": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "sandbox",
+    "ai-agents",
+    "code-execution",
+    "code-interpreter",
+    "microvm",
+    "mcp",
+    "cli"
+  ],
+  "bin": {
+    "blinkvm": "bin/blinkvm.cjs"
+  },
+  "optionalDependencies": {
+    "@blinkdotnew/blinkvm-cli-darwin-arm64": "1.0.4",
+    "@blinkdotnew/blinkvm-cli-darwin-x64": "1.0.4",
+    "@blinkdotnew/blinkvm-cli-linux-x64": "1.0.4",
+    "@blinkdotnew/blinkvm-cli-linux-arm64": "1.0.4",
+    "@blinkdotnew/blinkvm-cli-win32-x64": "1.0.4",
+    "@blinkdotnew/blinkvm-cli-win32-arm64": "1.0.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blink-new/blinkvm.git",
+    "directory": "sdk/typescript"
+  },
+  "homepage": "https://blinkvm.dev",
+  "author": "BlinkVM <support@blinkvm.dev>",
+  "bugs": {
+    "url": "https://blinkvm.dev/docs/troubleshooting/",
+    "email": "support@blinkvm.dev"
+  }
+}

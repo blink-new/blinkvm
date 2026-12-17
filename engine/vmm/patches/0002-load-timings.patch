@@ -1,0 +1,163 @@
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -468,16 +468,20 @@
+ 
+     let kvm = Kvm::new(microvm_state.kvm_state.kvm_cap_modifiers.clone())
+         .map_err(StartMicrovmError::Kvm)?;
++    odr_timing::mark("kvm_open");
+     // Set up KVM VM and register memory regions.
+     // Build custom CPU config if a custom template is provided.
+     let mut vm = KvmVm::new(kvm).map_err(StartMicrovmError::KvmVm)?;
++    odr_timing::mark("kvm_create_vm");
+ 
+     let mut vcpus = vm
+         .create_vcpus(vcpu_count)
+         .map_err(StartMicrovmError::KvmVm)?;
++    odr_timing::mark("kvm_create_vcpus");
+ 
+     vm.restore_memory_regions(guest_memory, &microvm_state.vm_state.memory)
+         .map_err(StartMicrovmError::KvmVm)?;
++    odr_timing::mark("kvm_memory_slots");
+ 
+     #[cfg(target_arch = "x86_64")]
+     {
+@@ -500,6 +504,7 @@
+             .map_err(VcpuError::VcpuResponse)
+             .map_err(BuildMicrovmFromSnapshotError::RestoreVcpus)?;
+     }
++    odr_timing::mark("vcpu_state");
+ 
+     #[cfg(target_arch = "aarch64")]
+     {
+@@ -514,6 +519,7 @@
+     // Restore kvm vm state.
+     #[cfg(target_arch = "x86_64")]
+     vm.restore_state(&microvm_state.vm_state, clock_realtime)?;
++    odr_timing::mark("vm_state");
+ 
+     // Restore the boot source config paths.
+     vm_resources.boot_source.config = microvm_state.vm_info.boot_source;
+@@ -538,6 +544,7 @@
+     #[allow(unused_mut)]
+     let mut device_manager =
+         DeviceManager::restore(device_ctor_args, &microvm_state.device_states)?;
++    odr_timing::mark("devices");
+ 
+     let vmm = Vmm {
+         instance_info: instance_info.clone(),
+@@ -549,6 +556,7 @@
+     };
+ 
+     odr_prepopulate(kvm_vm.guest_memory(), &vcpus[0].kvm_vcpu.fd);
++    odr_timing::mark("prepopulate");
+ 
+     // Move vcpus to their own threads and start their state machine in the 'Paused' state.
+     kvm_vm.start_vcpus(
+@@ -559,6 +567,7 @@
+             .clone(),
+     )?;
+ 
++    odr_timing::mark("vcpu_threads");
+     let vmm = Arc::new(Mutex::new(vmm));
+     vmm.lock().unwrap().instance_info.state = VmState::Paused;
+     event_manager.add_subscriber(vmm.clone());
+@@ -567,7 +576,55 @@
+ 
+     Ok(vmm)
+ }
++
++/// Engine experiment: the time each stage of a snapshot load takes, written as one JSON line of microseconds to the
++/// file named by `ODR_TIMINGS` when it is set.
++pub(crate) mod odr_timing {
++    use std::sync::Mutex;
++    use std::time::Instant;
+ 
++    static MARKS: Mutex<Vec<(&'static str, Instant)>> = Mutex::new(Vec::new());
++
++    /// Starts a new timeline.
++    pub fn reset() {
++        if let Ok(mut m) = MARKS.lock() {
++            m.clear();
++            m.push(("start", Instant::now()));
++        }
++    }
++
++    /// Ends the stage called `label` now.
++    pub fn mark(label: &'static str) {
++        if let Ok(mut m) = MARKS.lock() {
++            if !m.is_empty() {
++                m.push((label, Instant::now()));
++            }
++        }
++    }
++
++    /// Writes the stages to `ODR_TIMINGS`.
++    pub fn dump() {
++        let Ok(path) = std::env::var("ODR_TIMINGS") else {
++            return;
++        };
++        let Ok(m) = MARKS.lock() else {
++            return;
++        };
++        if m.len() < 2 {
++            return;
++        }
++        let mut out = String::from("{");
++        for (i, w) in m.windows(2).enumerate() {
++            if i > 0 {
++                out.push(',');
++            }
++            out.push_str(&format!("\"{}\":{}", w[1].0, w[1].1.duration_since(w[0].1).as_micros()));
++        }
++        out.push_str("}\n");
++        let _ = std::fs::write(path, out);
++    }
++}
++
+ /// The snapshot being loaded, so the pre-population list can be found next to it (`working-set.list`).
+ pub(crate) static ODR_SNAPSHOT_PATH: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+ 
+--- a/src/vmm/src/persist.rs
++++ b/src/vmm/src/persist.rs
+@@ -381,10 +381,12 @@
+     params: &LoadSnapshotParams,
+     vm_resources: &mut VmResources,
+ ) -> Result<Arc<Mutex<Vmm>>, RestoreFromSnapshotError> {
++    crate::builder::odr_timing::reset();
+     if let Ok(mut p) = crate::builder::ODR_SNAPSHOT_PATH.lock() {
+         *p = Some(params.snapshot_path.clone());
+     }
+     let mut microvm_state = snapshot_state_from_file(&params.snapshot_path)?;
++    crate::builder::odr_timing::mark("state_file");
+     for entry in &params.network_overrides {
+         // Only the active transport carries virtio device state, so we look at whichever
+         // variant this snapshot was saved with. The MMIO and PCI transports wrap their net
+@@ -454,6 +456,7 @@
+ 
+     let mem_backend_path = &params.mem_backend.backend_path;
+     let mem_state = &microvm_state.vm_state.memory;
++    crate::builder::odr_timing::mark("config");
+ 
+     let (guest_memory, uffd) = match params.mem_backend.backend_type {
+         MemBackendType::File => {
+@@ -482,6 +485,7 @@
+         )
+         .map_err(RestoreFromSnapshotGuestMemoryError::Uffd)?,
+     };
++    crate::builder::odr_timing::mark("memory_map");
+     builder::build_microvm_from_snapshot(
+         instance_info,
+         event_manager,
+--- a/src/vmm/src/rpc_interface.rs
++++ b/src/vmm/src/rpc_interface.rs
+@@ -715,8 +715,10 @@
+                     self.fatal_error = Some(BuildMicrovmFromRequestsError::Resume);
+                 })?;
+         }
++        crate::builder::odr_timing::mark("resume");
+         // Set the VM
+         self.built_vmm = Some(vmm);
++        crate::builder::odr_timing::dump();
+ 
+         debug!(
+             "'load snapshot' VMM action took {} us.",

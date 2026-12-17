@@ -1,0 +1,171 @@
+{
+  "cases": [
+    {
+      "name": "a value in plain output",
+      "secrets": ["hunter2-token"],
+      "input": "token=hunter2-token done\n",
+      "chunks": [],
+      "whole": "token=[REDACTED] done\n",
+      "stream": ["dG9rZW49W1JFREFDVEVEXSBkb25lCg==", ""]
+    },
+    {
+      "name": "a value printed twice in a row is one marker",
+      "secrets": ["hunter2-token"],
+      "input": "hunter2-tokenhunter2-token!",
+      "chunks": [],
+      "whole": "[REDACTED]!",
+      "stream": ["W1JFREFDVEVEXSE=", ""]
+    },
+    {
+      "name": "overlapping values merge",
+      "secrets": ["abcdefgh", "efghijkl"],
+      "input": "x abcdefghijkl y",
+      "chunks": [],
+      "whole": "x [REDACTED] y",
+      "stream": ["eCBbUkVEQUNURURdIHk=", ""]
+    },
+    {
+      "name": "a value shorter than six characters is left",
+      "secrets": ["abcde", "ok"],
+      "input": "abcde ok abcdef",
+      "chunks": [],
+      "whole": "abcde ok abcdef",
+      "stream": ["YWJjZGUgb2sgYWJjZGVm", ""]
+    },
+    {
+      "name": "the JSON-escaped form",
+      "secrets": ["pa\"ss\\word1"],
+      "input": "{\"v\":\"pa\\\"ss\\\\word1\"} and raw pa\"ss\\word1",
+      "chunks": [],
+      "whole": "{\"v\":\"[REDACTED]\"} and raw [REDACTED]",
+      "stream": ["eyJ2IjoiW1JFREFDVEVEXSJ9IGFuZCByYXcgW1JFREFDVEVEXQ==", ""]
+    },
+    {
+      "name": "URL-encoded forms, upper and lower hex and plus",
+      "secrets": ["a b/c?d=e&f"],
+      "input": "q=a%20b%2Fc%3Fd%3De%26f r=a+b%2fc%3fd%3de%26f s=a b/c?d=e&f",
+      "chunks": [],
+      "whole": "q=[REDACTED] r=[REDACTED] s=[REDACTED]",
+      "stream": ["cT1bUkVEQUNURURdIHI9W1JFREFDVEVEXSBzPVtSRURBQ1RFRF0=", ""]
+    },
+    {
+      "name": "base64 and base64url forms, with and without a newline",
+      "secrets": ["s3cr3t-v@lue?>"],
+      "input": "std czNjcjN0LXZAbHVlPz4= nopad czNjcjN0LXZAbHVlPz4 url czNjcjN0LXZAbHVlPz4 nl czNjcjN0LXZAbHVlPz4K",
+      "chunks": [],
+      "whole": "std [REDACTED] nopad [REDACTED] url [REDACTED] nl [REDACTED]",
+      "stream": ["c3RkIFtSRURBQ1RFRF0gbm9wYWQgW1JFREFDVEVEXSB1cmwgW1JFREFDVEVEXSBubCBbUkVEQUNURURd", ""]
+    },
+    {
+      "name": "each line of a multiline value",
+      "secrets": [
+        "-----BEGIN TEST KEY-----\nAAAABBBBCCCCDDDD\nEEEEFFFFGGGG\nshort\n-----END TEST KEY-----\n"
+      ],
+      "input": "line AAAABBBBCCCCDDDD\nnext EEEEFFFFGGGG\n-----BEGIN TEST KEY-----\nshort\n",
+      "chunks": [],
+      "whole": "line [REDACTED]\nnext [REDACTED]\n-----BEGIN TEST KEY-----\nshort\n",
+      "stream": ["bGluZSBbUkVEQUNURURdCm5leHQgW1JFREFDVEVEXQotLS0tLUJFR0lOIFRFU1QgS0VZLS0tLS0Kc2hvcnQK", ""]
+    },
+    {
+      "name": "a value with characters outside the BMP",
+      "secrets": ["pässwörd🔑x"],
+      "input": "pw: pässwörd🔑x ok",
+      "chunks": [5, 3],
+      "whole": "pw: [REDACTED] ok",
+      "stream": ["cHc6IA==", "", "W1JFREFDVEVEXSBvaw==", ""]
+    },
+    {
+      "name": "a value split across chunks",
+      "secrets": ["hunter2-token"],
+      "input": "start hunter2-token end",
+      "chunks": [9, 4, 3],
+      "whole": "start [REDACTED] end",
+      "stream": ["c3RhcnQg", "", "", "W1JFREFDVEVEXSBlbmQ=", ""]
+    },
+    {
+      "name": "a value streamed a byte at a time",
+      "secrets": ["hunter2-token"],
+      "input": "ab hunter2-token cd",
+      "chunks": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      "whole": "ab [REDACTED] cd",
+      "stream": [
+        "",
+        "YWI=",
+        "IA==",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "W1JFREFDVEVEXQ==",
+        "IA==",
+        "Yw==",
+        "ZA==",
+        ""
+      ]
+    },
+    {
+      "name": "a value that begins a longer one",
+      "secrets": ["abcdef12", "abcdef1234"],
+      "input": "1 abcdef12 2 abcdef1234 3 abcdef123",
+      "chunks": [8, 4, 9, 2],
+      "whole": "1 [REDACTED] 2 [REDACTED] 3 [REDACTED]3",
+      "stream": ["MSA=", "W1JFREFDVEVEXSAy", "IA==", "W1JFREFDVEVEXQ==", "IDMg", "W1JFREFDVEVEXTM="]
+    },
+    {
+      "name": "a prefix left at the end of the stream",
+      "secrets": ["hunter2-token"],
+      "input": "tail hunter2-to",
+      "chunks": [7],
+      "whole": "tail hunter2-to",
+      "stream": ["dGFpbCA=", "", "aHVudGVyMi10bw=="]
+    },
+    {
+      "name": "output without values passes through",
+      "secrets": ["hunter2-token"],
+      "input": "nothing to hide here, honest\n",
+      "chunks": [4, 4, 4],
+      "whole": "nothing to hide here, honest\n",
+      "stream": ["bm90", "aGluZyA=", "dG8g", "aGlkZSBoZXJlLCBob25lc3QK", ""]
+    },
+    {
+      "name": "adjacent values across a chunk boundary",
+      "secrets": ["hunter2-token"],
+      "input": "hunter2-tokenhunter2-tokenhunter2-token.",
+      "chunks": [13, 13, 5],
+      "whole": "[REDACTED].",
+      "stream": ["W1JFREFDVEVEXQ==", "", "", "Lg==", ""]
+    },
+    {
+      "name": "an overlap that crosses a chunk boundary",
+      "secrets": ["abcdefgh", "fghijklmn"],
+      "input": "xx abcdefghijklmn yy",
+      "chunks": [9, 2, 3],
+      "whole": "xx [REDACTED] yy",
+      "stream": ["eHgg", "W1JFREFDVEVEXQ==", "", "IHl5", ""]
+    },
+    {
+      "name": "no values",
+      "secrets": [],
+      "input": "plain output",
+      "chunks": [3],
+      "whole": "plain output",
+      "stream": ["cGxh", "aW4gb3V0cHV0", ""]
+    },
+    {
+      "name": "multibyte characters around a value are untouched",
+      "secrets": ["hunter2-token"],
+      "input": "ÿþ hunter2-token é",
+      "chunks": [2],
+      "whole": "ÿþ [REDACTED] é",
+      "stream": ["w78=", "w74gW1JFREFDVEVEXSDDqQ==", ""]
+    }
+  ]
+}

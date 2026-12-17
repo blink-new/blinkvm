@@ -1,0 +1,2 @@
+#!/bin/sh
+curl -sf -m 15 -X POST http://127.0.0.1:49999/warm >/dev/null 2>&1 || true

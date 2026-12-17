@@ -1,0 +1,131 @@
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 1f305a3..83ce508 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -301,6 +301,7 @@ fn main_exec() -> Result<(), MainError> {
+ 
+     if arguments.flag_present("odr-features") {
+         println!("zero-runs");
++        println!("vsock-reset-on-restore");
+         return Ok(());
+     }
+ 
+diff --git a/src/vmm/src/devices/virtio/vsock/device.rs b/src/vmm/src/devices/virtio/vsock/device.rs
+index c47b58f..9833fc9 100644
+--- a/src/vmm/src/devices/virtio/vsock/device.rs
++++ b/src/vmm/src/devices/virtio/vsock/device.rs
+@@ -81,6 +81,10 @@ pub struct Vsock<B> {
+ 
+     /// Gates RX delivery while a TRANSPORT_RESET is awaiting guest ack.
+     pub(crate) pending_event_ack: bool,
++    /// Engine VMM change (patch 0005): set on a device restored from a snapshot. The TRANSPORT_RESET goes to the
++    /// restored guest on its first kick, not to the guest a snapshot is taken of, so a VM that keeps running after a
++    /// snapshot keeps its connections.
++    pub(crate) reset_on_kick: bool,
+ }
+ 
+ impl<B> Vsock<B>
+@@ -112,6 +116,7 @@ where
+             rx_packet: VsockPacketRx::new()?,
+             tx_packet: VsockPacketTx::default(),
+             pending_event_ack: false,
++            reset_on_kick: false,
+         })
+     }
+ 
+@@ -421,6 +426,13 @@ where
+ 
+     fn kick(&mut self) {
+         if self.is_activated() {
++            if self.reset_on_kick {
++                // A restored VM: its host-side connections are gone, so its guest closes its own now.
++                self.reset_on_kick = false;
++                if let Err(err) = self.send_transport_reset_event() {
++                    error!("Failed to send reset transport event: {:?}", err);
++                }
++            }
+             // Vsock has a complicated protocol that isn't resilient to any packet loss,
+             // so for Vsock we don't support connection persistence through snapshot. Any
+             // in-flight packets or events are simply lost and Vsock is restored 'empty'.
+@@ -476,9 +488,11 @@ where
+     }
+ 
+     fn prepare_save(&mut self) {
+-        // Send Transport event to reset connections if device
+-        // is activated.
+-        if self.is_activated() {
++        // The running guest keeps its connections (patch 0005): the reset is sent to a restored guest on its first
++        // kick instead. Only a restored device that was never kicked still owes its reset, and sends it now, so the
++        // snapshot carries it as before.
++        if self.is_activated() && self.reset_on_kick {
++            self.reset_on_kick = false;
+             self.send_transport_reset_event().unwrap_or_else(|err| {
+                 error!("Failed to send reset transport event: {:?}", err);
+             });
+@@ -699,17 +713,50 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn test_prepare_save_emits_transport_reset_when_active() {
+-        // The snapshot path goes through prepare_save -> send_transport_reset_event.
+-        // Both the evq publication and the RX gate must be observable afterwards.
++    fn test_prepare_save_leaves_a_running_guest_connected() {
++        // Patch 0005: a snapshot of a running VM publishes no reset, so the guest keeps its connections.
++        let test_ctx = TestContext::new();
++        let mut ctx = test_ctx.create_event_handler_context();
++        ctx.mock_activate(test_ctx.mem.clone(), test_ctx.interrupt.clone());
++        publish_evq_descriptor(&mut ctx);
++
++        ctx.device.prepare_save();
++
++        assert!(!ctx.device.pending_event_ack);
++        assert_eq!(ctx.guest_evvq.used.idx.get(), 0);
++    }
++
++    #[test]
++    fn test_restored_device_resets_on_first_kick_only() {
++        // Patch 0005: a restored device owes its guest the reset, sent on the first kick and never again.
++        let test_ctx = TestContext::new();
++        let mut ctx = test_ctx.create_event_handler_context();
++        ctx.mock_activate(test_ctx.mem.clone(), test_ctx.interrupt.clone());
++        publish_evq_descriptor(&mut ctx);
++        ctx.device.reset_on_kick = true;
++
++        ctx.device.kick();
++        assert!(ctx.device.pending_event_ack);
++        assert!(!ctx.device.reset_on_kick);
++        assert_eq!(ctx.guest_evvq.used.idx.get(), 1);
++
++        ctx.device.kick();
++        assert_eq!(ctx.guest_evvq.used.idx.get(), 1);
++    }
++
++    #[test]
++    fn test_prepare_save_sends_a_reset_still_owed() {
++        // A restored device snapshotted before its first kick sends the reset it owes, so the snapshot carries it.
+         let test_ctx = TestContext::new();
+         let mut ctx = test_ctx.create_event_handler_context();
+         ctx.mock_activate(test_ctx.mem.clone(), test_ctx.interrupt.clone());
+         publish_evq_descriptor(&mut ctx);
++        ctx.device.reset_on_kick = true;
+ 
+         ctx.device.prepare_save();
+ 
+         assert!(ctx.device.pending_event_ack);
++        assert!(!ctx.device.reset_on_kick);
+         assert_eq!(ctx.guest_evvq.used.idx.get(), 1);
+     }
+ 
+diff --git a/src/vmm/src/devices/virtio/vsock/persist.rs b/src/vmm/src/devices/virtio/vsock/persist.rs
+index d099020..79bb02c 100644
+--- a/src/vmm/src/devices/virtio/vsock/persist.rs
++++ b/src/vmm/src/devices/virtio/vsock/persist.rs
+@@ -119,6 +119,8 @@ where
+         vsock.avail_features = state.virtio_state.avail_features;
+         vsock.device_state = DeviceState::Inactive;
+         vsock.pending_event_ack = state.pending_event_ack;
++        // Snapshots of the engine's VMM carry no reset (patch 0005): the restored guest gets it on its first kick.
++        vsock.reset_on_kick = true;
+         Ok(vsock)
+     }
+ }

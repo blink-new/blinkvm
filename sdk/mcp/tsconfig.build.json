@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "paths": {
+      "@blinkdotnew/blinkvm": ["../typescript/dist/main.d.ts"],
+      "@blinkdotnew/blinkvm/native": ["../typescript/dist/index.d.ts"]
+    }
+  }
+}

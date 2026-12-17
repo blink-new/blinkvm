@@ -1,0 +1,126 @@
+diff --git a/src/firecracker/src/api_server_adapter.rs b/src/firecracker/src/api_server_adapter.rs
+index 70abff4..410ccb3 100644
+--- a/src/firecracker/src/api_server_adapter.rs
++++ b/src/firecracker/src/api_server_adapter.rs
+@@ -200,6 +200,10 @@ pub(crate) fn run_with_api(
+         .add_kill_switch(api_kill_switch_clone)
+         .expect("Cannot add HTTP server kill switch");
+ 
++    // Engine VMM change (patch 0006): make the VM and its vCPUs before the API answers, on this thread, which loads
++    // the snapshot later.
++    vmm::builder::odr_precreate();
++
+     // Start the separate API thread.
+     let api_thread = thread::Builder::new()
+         .name("fc_api".to_owned())
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 83ce508..2b91dc5 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -302,6 +302,7 @@ fn main_exec() -> Result<(), MainError> {
+     if arguments.flag_present("odr-features") {
+         println!("zero-runs");
+         println!("vsock-reset-on-restore");
++        println!("precreate-vcpus");
+         return Ok(());
+     }
+ 
+diff --git a/src/vmm/src/builder.rs b/src/vmm/src/builder.rs
+index 6800e71..931c040 100644
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -466,18 +466,31 @@ pub fn build_microvm_from_snapshot(
+     // Reject an out-of-range vCPU count before doing any work for the restore.
+     let vcpu_count = kvm_vcpu_count(&vm_resources.machine_config)?;
+ 
+-    let kvm = Kvm::new(microvm_state.kvm_state.kvm_cap_modifiers.clone())
+-        .map_err(StartMicrovmError::Kvm)?;
+-    odr_timing::mark("kvm_open");
+-    // Set up KVM VM and register memory regions.
+-    // Build custom CPU config if a custom template is provided.
+-    let mut vm = KvmVm::new(kvm).map_err(StartMicrovmError::KvmVm)?;
+-    odr_timing::mark("kvm_create_vm");
+-
+-    let mut vcpus = vm
+-        .create_vcpus(vcpu_count)
+-        .map_err(StartMicrovmError::KvmVm)?;
+-    odr_timing::mark("kvm_create_vcpus");
++    // Engine VMM change (patch 0006): a VM and vCPUs created when the process started, before any request, when they
++    // fit this snapshot; otherwise they are made here as before.
++    let (mut vm, mut vcpus) = match odr_take_precreated(vcpu_count, &microvm_state.kvm_state.kvm_cap_modifiers) {
++        Some(pre) => {
++            odr_timing::mark("kvm_open");
++            odr_timing::mark("kvm_create_vm");
++            odr_timing::mark("kvm_create_vcpus");
++            pre
++        }
++        None => {
++            let kvm = Kvm::new(microvm_state.kvm_state.kvm_cap_modifiers.clone())
++                .map_err(StartMicrovmError::Kvm)?;
++            odr_timing::mark("kvm_open");
++            // Set up KVM VM and register memory regions.
++            // Build custom CPU config if a custom template is provided.
++            let mut vm = KvmVm::new(kvm).map_err(StartMicrovmError::KvmVm)?;
++            odr_timing::mark("kvm_create_vm");
++
++            let vcpus = vm
++                .create_vcpus(vcpu_count)
++                .map_err(StartMicrovmError::KvmVm)?;
++            odr_timing::mark("kvm_create_vcpus");
++            (vm, vcpus)
++        }
++    };
+ 
+     vm.restore_memory_regions(guest_memory, &microvm_state.vm_state.memory)
+         .map_err(StartMicrovmError::KvmVm)?;
+@@ -1687,3 +1700,50 @@ pub(crate) mod tests {
+         ));
+     }
+ }
++
++// Engine VMM change (patch 0006): the VM and its vCPUs made ahead of the request. Creating a VM's first vCPU waits for
++// an SRCU grace period in the host kernel (its internal memory slot), 1 to 2.5 ms of every restore; a VMM started
++// with ODR_PRECREATE_VCPUS=<n> pays it at start instead, on the thread that later loads the snapshot.
++thread_local! {
++    static ODR_PRECREATED: std::cell::RefCell<Option<(KvmVm, Vec<crate::Vcpu>)>> = const { std::cell::RefCell::new(None) };
++}
++
++/// Creates a VM with ODR_PRECREATE_VCPUS vCPUs on this thread, for the next snapshot load on it. Any error leaves
++/// nothing made: the load then creates them as before.
++pub fn odr_precreate() {
++    let Some(n) = std::env::var("ODR_PRECREATE_VCPUS").ok().and_then(|v| v.parse::<u8>().ok()) else {
++        return;
++    };
++    if n == 0 {
++        return;
++    }
++    let made = Kvm::new(vec![]).ok().and_then(|kvm| {
++        let mut vm = KvmVm::new(kvm).ok()?;
++        let vcpus = vm.create_vcpus(n).ok()?;
++        Some((vm, vcpus))
++    });
++    match made {
++        Some(pre) => {
++            crate::info!("odr_precreate: a VM with {n} vCPUs made ahead");
++            ODR_PRECREATED.with(|p| *p.borrow_mut() = Some(pre));
++        }
++        None => crate::warn!("odr_precreate: could not make a VM with {n} vCPUs ahead; the load will"),
++    }
++}
++
++/// Takes the VM made ahead if it has this many vCPUs and the snapshot asks for no extra KVM capabilities.
++fn odr_take_precreated(
++    vcpu_count: u8,
++    cap_modifiers: &[crate::cpu_config::templates::KvmCapability],
++) -> Option<(KvmVm, Vec<crate::Vcpu>)> {
++    if !cap_modifiers.is_empty() {
++        return None;
++    }
++    ODR_PRECREATED.with(|p| {
++        let mut p = p.borrow_mut();
++        match p.as_ref() {
++            Some((_, vcpus)) if vcpus.len() == usize::from(vcpu_count) => p.take(),
++            _ => None,
++        }
++    })
++}

@@ -1,0 +1,490 @@
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 2b91dc5..0d09a78 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -303,6 +303,7 @@ fn main_exec() -> Result<(), MainError> {
+         println!("zero-runs");
+         println!("vsock-reset-on-restore");
+         println!("precreate-vcpus");
++        println!("direct-io");
+         return Ok(());
+     }
+ 
+diff --git a/src/vmm/src/devices/virtio/block/virtio/device.rs b/src/vmm/src/devices/virtio/block/virtio/device.rs
+index dc2d018..0fdf0a5 100644
+--- a/src/vmm/src/devices/virtio/block/virtio/device.rs
++++ b/src/vmm/src/devices/virtio/block/virtio/device.rs
+@@ -12,11 +12,11 @@ use std::io::{Seek, SeekFrom};
+ use std::ops::Deref;
+ use std::os::fd::AsRawFd;
+ use std::os::linux::fs::MetadataExt;
+-use std::os::unix::fs::FileTypeExt;
++use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+ use std::path::PathBuf;
+ use std::sync::Arc;
+ 
+-use block_io::FileEngine;
++use block_io::{DirectFile, FileEngine};
+ use serde::{Deserialize, Serialize};
+ use vm_memory::ByteValued;
+ use vmm_sys_util::eventfd::EventFd;
+@@ -76,6 +76,29 @@ impl DiskProperties {
+             .map_err(|x| VirtioBlockError::BackingFile(x, disk_image_path.to_string()))
+     }
+ 
++    // Opens a second handle on the disk with O_DIRECT when ODR_DIRECT_IO asks for one (engine/vmm patch 0007): `1`
++    // sends aligned reads and writes through it, `writes` only aligned writes. A file system without O_DIRECT, or an
++    // unset variable, leaves the disk buffered as before.
++    fn open_direct(disk_image_path: &str, is_disk_read_only: bool) -> Option<DirectFile> {
++        let reads = match std::env::var("ODR_DIRECT_IO").as_deref() {
++            Ok("1") => true,
++            Ok("writes") => false,
++            _ => return None,
++        };
++        match OpenOptions::new()
++            .read(true)
++            .write(!is_disk_read_only)
++            .custom_flags(libc::O_DIRECT)
++            .open(PathBuf::from(&disk_image_path))
++        {
++            Ok(file) => Some(DirectFile { file, reads }),
++            Err(err) => {
++                warn!("Disk {disk_image_path} stays buffered: O_DIRECT open failed: {err}");
++                None
++            }
++        }
++    }
++
+     // Helper function that gets the size of the file
+     fn file_size(disk_image_path: &str, disk_image: &mut File) -> Result<u64, VirtioBlockError> {
+         let disk_size = disk_image
+@@ -104,10 +127,11 @@ impl DiskProperties {
+         let mut disk_image = Self::open_file(&disk_image_path, is_disk_read_only)?;
+         let disk_size = Self::file_size(&disk_image_path, &mut disk_image)?;
+         let image_id = Self::build_disk_image_id(&disk_image);
++        let direct = Self::open_direct(&disk_image_path, is_disk_read_only);
+ 
+         Ok(Self {
+             file_path: disk_image_path,
+-            file_engine: FileEngine::from_file(disk_image, file_engine_type)
++            file_engine: FileEngine::from_files(disk_image, direct, file_engine_type)
+                 .map_err(VirtioBlockError::FileEngine)?,
+             nsectors: disk_size >> SECTOR_SHIFT,
+             image_id,
+@@ -124,8 +148,9 @@ impl DiskProperties {
+         let disk_size = Self::file_size(&disk_image_path, &mut disk_image)?;
+ 
+         self.image_id = Self::build_disk_image_id(&disk_image);
++        let direct = Self::open_direct(&disk_image_path, is_disk_read_only);
+         self.file_engine
+-            .update_file_path(disk_image)
++            .update_file_paths(disk_image, direct)
+             .map_err(VirtioBlockError::FileEngine)?;
+         self.nsectors = disk_size >> SECTOR_SHIFT;
+         self.file_path = disk_image_path;
+diff --git a/src/vmm/src/devices/virtio/block/virtio/io/async_io.rs b/src/vmm/src/devices/virtio/block/virtio/io/async_io.rs
+index 26a1f9a..3362f26 100644
+--- a/src/vmm/src/devices/virtio/block/virtio/io/async_io.rs
++++ b/src/vmm/src/devices/virtio/block/virtio/io/async_io.rs
+@@ -9,7 +9,9 @@ use std::os::unix::io::AsRawFd;
+ use vm_memory::{GuestMemoryBackend, GuestMemoryError};
+ use vmm_sys_util::eventfd::EventFd;
+ 
+-use crate::devices::virtio::block::virtio::io::RequestError;
++use crate::devices::virtio::block::virtio::io::{
++    DirectFile, RequestError, count_direct, direct_aligned,
++};
+ use crate::devices::virtio::block::virtio::{IO_URING_NUM_ENTRIES, PendingRequest};
+ use crate::io_uring::operation::{Cqe, OpCode, Operation};
+ use crate::io_uring::restriction::Restriction;
+@@ -38,6 +40,8 @@ pub enum AsyncIoError {
+ #[derive(Debug)]
+ pub struct AsyncFileEngine {
+     file: File,
++    // The O_DIRECT handle, registered as the ring's fixed file 1 (engine/vmm patch 0007).
++    direct: Option<DirectFile>,
+     ring: IoUring<WrappedRequest>,
+     completion_evt: EventFd,
+ }
+@@ -72,11 +76,16 @@ impl WrappedRequest {
+ impl AsyncFileEngine {
+     fn new_ring(
+         file: &File,
++        direct: Option<&DirectFile>,
+         completion_fd: RawFd,
+     ) -> Result<IoUring<WrappedRequest>, IoUringError> {
++        let mut files = vec![file];
++        if let Some(d) = direct {
++            files.push(&d.file);
++        }
+         IoUring::new(
+             u32::from(IO_URING_NUM_ENTRIES),
+-            vec![file],
++            files,
+             vec![
+                 // Make sure we only allow operations on pre-registered fds.
+                 Restriction::RequireFixedFds,
+@@ -90,28 +99,51 @@ impl AsyncFileEngine {
+     }
+ 
+     pub fn from_file(file: File) -> Result<AsyncFileEngine, AsyncIoError> {
++        Self::from_files(file, None)
++    }
++
++    pub fn from_files(file: File, direct: Option<DirectFile>) -> Result<AsyncFileEngine, AsyncIoError> {
+         log_dev_preview_warning("Async file IO", Option::None);
+ 
+         let completion_evt = EventFd::new(libc::EFD_NONBLOCK).map_err(AsyncIoError::EventFd)?;
+-        let ring =
+-            Self::new_ring(&file, completion_evt.as_raw_fd()).map_err(AsyncIoError::IoUring)?;
++        let ring = Self::new_ring(&file, direct.as_ref(), completion_evt.as_raw_fd())
++            .map_err(AsyncIoError::IoUring)?;
+ 
+         Ok(AsyncFileEngine {
+             file,
++            direct,
+             ring,
+             completion_evt,
+         })
+     }
+ 
+     pub fn update_file(&mut self, file: File) -> Result<(), AsyncIoError> {
+-        let ring = Self::new_ring(&file, self.completion_evt.as_raw_fd())
++        self.update_files(file, None)
++    }
++
++    pub fn update_files(&mut self, file: File, direct: Option<DirectFile>) -> Result<(), AsyncIoError> {
++        let ring = Self::new_ring(&file, direct.as_ref(), self.completion_evt.as_raw_fd())
+             .map_err(AsyncIoError::IoUring)?;
+ 
+         self.file = file;
++        self.direct = direct;
+         self.ring = ring;
+         Ok(())
+     }
+ 
++    // The ring's fixed file for a request: 1 (the direct handle) when it is aligned and, for a read, when reads take
++    // it; 0 (the buffered handle) otherwise.
++    fn fixed_file(&self, offset: u64, buf: usize, count: u32, write: bool) -> u32 {
++        match &self.direct {
++            Some(d) if write || d.reads => {
++                let aligned = direct_aligned(offset, buf, count);
++                count_direct(aligned);
++                u32::from(aligned)
++            }
++            _ => 0,
++        }
++    }
++
+     pub fn file(&self) -> &File {
+         &self.file
+     }
+@@ -139,10 +171,11 @@ impl AsyncFileEngine {
+         };
+ 
+         let wrapped_user_data = WrappedRequest::new_with_dirty_tracking(addr, req);
++        let fixed = self.fixed_file(offset, buf as usize, count, false);
+ 
+         self.ring
+             .push(Operation::read(
+-                0,
++                fixed,
+                 buf as usize,
+                 count,
+                 offset,
+@@ -173,10 +206,11 @@ impl AsyncFileEngine {
+         };
+ 
+         let wrapped_user_data = WrappedRequest::new(req);
++        let fixed = self.fixed_file(offset, buf as usize, count, true);
+ 
+         self.ring
+             .push(Operation::write(
+-                0,
++                fixed,
+                 buf as usize,
+                 count,
+                 offset,
+diff --git a/src/vmm/src/devices/virtio/block/virtio/io/mod.rs b/src/vmm/src/devices/virtio/block/virtio/io/mod.rs
+index 0987a89..a1f1d51 100644
+--- a/src/vmm/src/devices/virtio/block/virtio/io/mod.rs
++++ b/src/vmm/src/devices/virtio/block/virtio/io/mod.rs
+@@ -6,6 +6,8 @@ pub mod sync_io;
+ 
+ use std::fmt::Debug;
+ use std::fs::File;
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ pub use self::async_io::{AsyncFileEngine, AsyncIoError};
+ pub use self::sync_io::{SyncFileEngine, SyncIoError};
+@@ -13,6 +15,46 @@ use crate::devices::virtio::block::virtio::PendingRequest;
+ use crate::devices::virtio::block::virtio::device::FileEngineType;
+ use crate::vstate::memory::{GuestAddress, GuestMemoryMmap};
+ 
++/// A second handle on the disk opened with O_DIRECT (engine/vmm patch 0007). Requests whose file offset, length and
++/// guest buffer are all aligned to `DIRECT_ALIGN` go through it, so the host caches nothing on the VM's behalf; any
++/// other request takes the buffered handle. The kernel keeps the two coherent: direct I/O on a range writes back and
++/// drops the range's cached pages first.
++#[derive(Debug)]
++pub struct DirectFile {
++    pub file: File,
++    /// Reads go through it too, not only writes.
++    pub reads: bool,
++}
++
++/// What O_DIRECT needs aligned: 4 KiB covers every logical block size a host disk uses.
++pub const DIRECT_ALIGN: u64 = 4096;
++
++/// Whether a request can take the direct handle.
++pub fn direct_aligned(offset: u64, buf: usize, count: u32) -> bool {
++    offset % DIRECT_ALIGN == 0 && (buf as u64) % DIRECT_ALIGN == 0 && u64::from(count) % DIRECT_ALIGN == 0
++}
++
++static DIRECT_REQUESTS: AtomicU64 = AtomicU64::new(0);
++static BUFFERED_FALLBACKS: AtomicU64 = AtomicU64::new(0);
++
++/// Counts a request that could take the direct handle: `direct` when it did, a fallback to the buffered handle when it
++/// was not aligned. With ODR_DIRECT_IO_STATS set to a path, the counts are written there on every fallback and every
++/// 4096 direct requests (`direct N` and `fallback M`, one per line), so a test can read them from a running VMM.
++pub fn count_direct(direct: bool) {
++    static STATS: OnceLock<Option<String>> = OnceLock::new();
++    let (d, f) = if direct {
++        (DIRECT_REQUESTS.fetch_add(1, Ordering::Relaxed) + 1, BUFFERED_FALLBACKS.load(Ordering::Relaxed))
++    } else {
++        (DIRECT_REQUESTS.load(Ordering::Relaxed), BUFFERED_FALLBACKS.fetch_add(1, Ordering::Relaxed) + 1)
++    };
++    if direct && d % 4096 != 0 {
++        return;
++    }
++    if let Some(path) = STATS.get_or_init(|| std::env::var("ODR_DIRECT_IO_STATS").ok()) {
++        let _ = std::fs::write(path, format!("direct {d}\nfallback {f}\n"));
++    }
++}
++
+ #[derive(Debug)]
+ pub struct RequestOk {
+     pub req: PendingRequest,
+@@ -58,18 +100,36 @@ pub enum FileEngine {
+ 
+ impl FileEngine {
+     pub fn from_file(file: File, engine_type: FileEngineType) -> Result<FileEngine, BlockIoError> {
++        Self::from_files(file, None, engine_type)
++    }
++
++    pub fn from_files(
++        file: File,
++        direct: Option<DirectFile>,
++        engine_type: FileEngineType,
++    ) -> Result<FileEngine, BlockIoError> {
+         match engine_type {
+             FileEngineType::Async => Ok(FileEngine::Async(
+-                AsyncFileEngine::from_file(file).map_err(BlockIoError::Async)?,
++                AsyncFileEngine::from_files(file, direct).map_err(BlockIoError::Async)?,
+             )),
+-            FileEngineType::Sync => Ok(FileEngine::Sync(SyncFileEngine::from_file(file))),
++            FileEngineType::Sync => Ok(FileEngine::Sync(SyncFileEngine::from_files(file, direct))),
+         }
+     }
+ 
+     pub fn update_file_path(&mut self, file: File) -> Result<(), BlockIoError> {
++        self.update_file_paths(file, None)
++    }
++
++    pub fn update_file_paths(
++        &mut self,
++        file: File,
++        direct: Option<DirectFile>,
++    ) -> Result<(), BlockIoError> {
+         match self {
+-            FileEngine::Async(engine) => engine.update_file(file).map_err(BlockIoError::Async)?,
+-            FileEngine::Sync(engine) => engine.update_file(file),
++            FileEngine::Async(engine) => engine
++                .update_files(file, direct)
++                .map_err(BlockIoError::Async)?,
++            FileEngine::Sync(engine) => engine.update_files(file, direct),
+         };
+ 
+         Ok(())
+@@ -272,6 +332,82 @@ pub mod tests {
+         }
+     }
+ 
++    #[test]
++    fn test_direct_aligned() {
++        assert!(direct_aligned(0, 4096, 4096));
++        assert!(direct_aligned(8192, 0x7f00_0000_0000, 65536));
++        assert!(!direct_aligned(512, 4096, 4096));
++        assert!(!direct_aligned(0, 4096 + 512, 4096));
++        assert!(!direct_aligned(0, 4096, 1024));
++    }
++
++    // A file with O_DIRECT next to its buffered handle, or None where the test's file system has no O_DIRECT (tmpfs).
++    fn direct_pair(reads: bool) -> Option<(TempFile, File, DirectFile)> {
++        use std::os::unix::fs::OpenOptionsExt;
++        let tmp = TempFile::new().unwrap();
++        tmp.as_file().set_len(16384).unwrap();
++        let open = |direct: bool| {
++            let mut o = std::fs::OpenOptions::new();
++            o.read(true).write(true);
++            if direct {
++                o.custom_flags(libc::O_DIRECT);
++            }
++            o.open(tmp.as_path())
++        };
++        let direct = open(true).ok()?;
++        let file = open(false).unwrap();
++        Some((tmp, file, DirectFile { file: direct, reads }))
++    }
++
++    fn check_direct(engine_type: FileEngineType) {
++        use std::io::Read;
++        let Some((tmp, file, direct)) = direct_pair(true) else {
++            return;
++        };
++        let mut engine = FileEngine::from_files(file, Some(direct), engine_type).unwrap();
++        let mem = create_mem();
++        mem.write_slice(&[0x5a; 4096], GuestAddress(0)).unwrap();
++        mem.write_slice(&[0x33; 4096], GuestAddress(4096)).unwrap();
++        // An aligned write takes the direct handle; an unaligned one the buffered handle. The file holds both.
++        for (offset, addr, count) in [(0u64, 0u64, 4096u32), (8192 + 512, 4096, 512)] {
++            let res = engine.write(offset, &mem, GuestAddress(addr), count, PendingRequest::default());
++            match engine_type {
++                FileEngineType::Sync => assert_sync_execution!(res, count),
++                FileEngineType::Async => {
++                    assert_queued!(res);
++                    assert_async_execution(&mem, &mut engine, count);
++                }
++            }
++        }
++        let mut back = vec![0u8; 16384];
++        File::open(tmp.as_path()).unwrap().read_exact(&mut back).unwrap();
++        assert_eq!(&back[..4096], &[0x5a; 4096][..]);
++        assert_eq!(&back[8192 + 512..8192 + 1024], &[0x33; 512][..]);
++        // An aligned read through the direct handle sees the buffered write.
++        let mem = create_mem();
++        let res = engine.read(8192, &mem, GuestAddress(0), 4096, PendingRequest::default());
++        match engine_type {
++            FileEngineType::Sync => assert_sync_execution!(res, 4096),
++            FileEngineType::Async => {
++                assert_queued!(res);
++                assert_async_execution(&mem, &mut engine, 4096);
++            }
++        }
++        let mut got = vec![0u8; 4096];
++        mem.read_slice(&mut got, GuestAddress(0)).unwrap();
++        assert_eq!(&got[512..1024], &[0x33; 512][..]);
++    }
++
++    #[test]
++    fn test_sync_direct() {
++        check_direct(FileEngineType::Sync);
++    }
++
++    #[test]
++    fn test_async_direct() {
++        check_direct(FileEngineType::Async);
++    }
++
+     #[test]
+     fn test_sync() {
+         let mem = create_mem();
+diff --git a/src/vmm/src/devices/virtio/block/virtio/io/sync_io.rs b/src/vmm/src/devices/virtio/block/virtio/io/sync_io.rs
+index 8ef5225..58d3cf0 100644
+--- a/src/vmm/src/devices/virtio/block/virtio/io/sync_io.rs
++++ b/src/vmm/src/devices/virtio/block/virtio/io/sync_io.rs
+@@ -8,6 +8,7 @@ use std::os::unix::fs::FileTypeExt;
+ 
+ use vm_memory::{GuestMemoryBackend, GuestMemoryError, ReadVolatile, WriteVolatile};
+ 
++use super::{DirectFile, count_direct, direct_aligned};
+ use crate::vstate::memory::{GuestAddress, GuestMemoryMmap};
+ 
+ #[derive(Debug, thiserror::Error, displaydoc::Display)]
+@@ -27,6 +28,7 @@ pub enum SyncIoError {
+ #[derive(Debug)]
+ pub struct SyncFileEngine {
+     file: File,
++    direct: Option<DirectFile>,
+ }
+ 
+ // SAFETY: `File` is send and ultimately a POD.
+@@ -80,7 +82,11 @@ pub(super) fn file_discard_range(file: &File, range: (u64, u32)) -> Result<u32,
+ 
+ impl SyncFileEngine {
+     pub fn from_file(file: File) -> SyncFileEngine {
+-        SyncFileEngine { file }
++        Self::from_files(file, None)
++    }
++
++    pub fn from_files(file: File, direct: Option<DirectFile>) -> SyncFileEngine {
++        SyncFileEngine { file, direct }
+     }
+ 
+     pub fn file(&self) -> &File {
+@@ -89,7 +95,24 @@ impl SyncFileEngine {
+ 
+     /// Update the backing file of the engine
+     pub fn update_file(&mut self, file: File) {
+-        self.file = file
++        self.update_files(file, None)
++    }
++
++    pub fn update_files(&mut self, file: File, direct: Option<DirectFile>) {
++        self.file = file;
++        self.direct = direct;
++    }
++
++    // The handle a request takes: the direct one when it is aligned (and, for a read, when reads take it).
++    fn handle(&mut self, offset: u64, buf: usize, count: u32, write: bool) -> &mut File {
++        match &mut self.direct {
++            Some(d) if write || d.reads => {
++                let aligned = direct_aligned(offset, buf, count);
++                count_direct(aligned);
++                if aligned { &mut d.file } else { &mut self.file }
++            }
++            _ => &mut self.file,
++        }
+     }
+ 
+     pub fn read(
+@@ -99,12 +122,14 @@ impl SyncFileEngine {
+         addr: GuestAddress,
+         count: u32,
+     ) -> Result<u32, SyncIoError> {
+-        self.file
+-            .seek(SeekFrom::Start(offset))
+-            .map_err(SyncIoError::Seek)?;
+-        mem.get_slice(addr, count as usize)
+-            .and_then(|mut slice| Ok(self.file.read_exact_volatile(&mut slice)?))
++        let mut slice = mem
++            .get_slice(addr, count as usize)
+             .map_err(SyncIoError::Transfer)?;
++        let file = self.handle(offset, slice.ptr_guard_mut().as_ptr() as usize, count, false);
++        file.seek(SeekFrom::Start(offset))
++            .map_err(SyncIoError::Seek)?;
++        file.read_exact_volatile(&mut slice)
++            .map_err(|e| SyncIoError::Transfer(e.into()))?;
+         Ok(count)
+     }
+ 
+@@ -115,12 +140,14 @@ impl SyncFileEngine {
+         addr: GuestAddress,
+         count: u32,
+     ) -> Result<u32, SyncIoError> {
+-        self.file
+-            .seek(SeekFrom::Start(offset))
+-            .map_err(SyncIoError::Seek)?;
+-        mem.get_slice(addr, count as usize)
+-            .and_then(|slice| Ok(self.file.write_all_volatile(&slice)?))
++        let slice = mem
++            .get_slice(addr, count as usize)
+             .map_err(SyncIoError::Transfer)?;
++        let file = self.handle(offset, slice.ptr_guard().as_ptr() as usize, count, true);
++        file.seek(SeekFrom::Start(offset))
++            .map_err(SyncIoError::Seek)?;
++        file.write_all_volatile(&slice)
++            .map_err(|e| SyncIoError::Transfer(e.into()))?;
+         Ok(count)
+     }
+ 

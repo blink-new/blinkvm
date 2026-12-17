@@ -1,0 +1,39 @@
+[package]
+name = "blink-store"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Content-addressed layers for disks, memory images and caches, served to microVMs as user-space block devices"
+publish = false
+
+[[bin]]
+name = "blink-store"
+path = "src/main.rs"
+
+[dependencies]
+aes-gcm = "0.10"
+anyhow = "1"
+base64 = "0.22"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+ed25519-dalek = "3"
+hex = "0.4"
+io-uring = "0.7"
+libc = "0.2"
+libublk = "=0.4.8"
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode"] }
+memmap2 = "0.9"
+rayon = "1"
+rusty-s3 = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+smol = "2"
+ureq = "2"
+url = "2"
+zstd = "0.13"
+
+[profile.release]
+debug = 1
+lto = "thin"
+codegen-units = 4

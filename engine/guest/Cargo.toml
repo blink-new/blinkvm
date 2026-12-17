@@ -1,0 +1,23 @@
+[package]
+name = "guest"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "The guest agent: serves mux v1 on vsock inside each microVM (engine/mux/SPEC.md)"
+publish = false
+
+[[bin]]
+name = "blink-guest"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+mux = { path = "../mux" }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

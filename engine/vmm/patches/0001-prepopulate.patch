@@ -1,0 +1,160 @@
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -547,6 +547,8 @@
+         vm,
+         device_manager,
+     };
++
++    odr_prepopulate(kvm_vm.guest_memory(), &vcpus[0].kvm_vcpu.fd);
+ 
+     // Move vcpus to their own threads and start their state machine in the 'Paused' state.
+     kvm_vm.start_vcpus(
+@@ -565,7 +567,136 @@
+ 
+     Ok(vmm)
+ }
++
++/// The snapshot being loaded, so the pre-population list can be found next to it (`working-set.list`).
++pub(crate) static ODR_SNAPSHOT_PATH: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
++
++/// Ready-clone pre-population (engine VMM change 1, experiment). When `ODR_PREPOPULATE` names a file of lines
++/// `R <file offset, hex>` or `W <file offset, hex>` (or, without it, `working-set.list` in the snapshot's
++/// directory, as the daemon and the store write it), one per 4 KiB page of the snapshot memory file, this touches each
++/// listed page before the vCPUs exist: a read maps the shared snapshot page, a write makes the clone's private copy.
++/// It then fills KVM's page tables for every listed page with `KVM_PRE_FAULT_MEMORY` (Linux 6.11+), coalescing
++/// contiguous pages into ranges. Timings and counts go to `ODR_PREPOPULATE_STATS` as one JSON line.
++fn odr_prepopulate(mem: &crate::vstate::memory::GuestMemoryMmap, vcpu_fd: &kvm_ioctls::VcpuFd) {
++    use std::os::unix::io::AsRawFd;
++    use vm_memory::{Address, GuestMemoryBackend, GuestMemoryRegion, MemoryRegionAddress};
++
++    #[repr(C)]
++    struct KvmPreFaultMemory {
++        gpa: u64,
++        size: u64,
++        flags: u64,
++        padding: [u64; 5],
++    }
++    // _IOWR(KVMIO = 0xAE, 0xd5, struct kvm_pre_fault_memory) with a 64-byte struct.
++    const KVM_PRE_FAULT_MEMORY: u64 = 0xC040_AED5;
+ 
++    let path = match std::env::var("ODR_PREPOPULATE") {
++        Ok(p) => p,
++        Err(_) => match ODR_SNAPSHOT_PATH.lock().ok().and_then(|p| p.clone()) {
++            Some(snapshot) => snapshot
++                .with_file_name("working-set.list")
++                .display()
++                .to_string(),
++            None => return,
++        },
++    };
++    if !std::path::Path::new(&path).exists() {
++        return;
++    }
++    let Ok(text) = std::fs::read_to_string(&path) else {
++        eprintln!("odr_prepopulate: cannot read {path}");
++        return;
++    };
++    let t0 = std::time::Instant::now();
++    let (mut reads, mut writes, mut missing) = (0u64, 0u64, 0u64);
++    let mut gpas: Vec<u64> = Vec::new();
++    for line in text.lines() {
++        let mut it = line.split_whitespace();
++        let (Some(kind), Some(off)) = (it.next(), it.next()) else {
++            continue;
++        };
++        let Ok(off) = u64::from_str_radix(off.trim_start_matches("0x"), 16) else {
++            continue;
++        };
++        let mut found = false;
++        for region in mem.iter() {
++            let Some(fo) = region.file_offset() else {
++                continue;
++            };
++            let start = fo.start();
++            if off < start || off >= start + region.len() {
++                continue;
++            }
++            let rel = off - start;
++            if let Ok(host) = region.get_host_address(MemoryRegionAddress(rel)).map(|p| p as *mut u8) {
++                // SAFETY: `host` is inside this guest memory region's mapping, which lives as long as `mem`.
++                unsafe {
++                    let v = std::ptr::read_volatile(host);
++                    if kind == "W" {
++                        std::ptr::write_volatile(host, v);
++                        writes += 1;
++                    } else {
++                        reads += 1;
++                    }
++                }
++                gpas.push(region.start_addr().raw_value() + rel);
++                found = true;
++            }
++            break;
++        }
++        if !found {
++            missing += 1;
++        }
++    }
++    let touched = t0.elapsed();
++    gpas.sort_unstable();
++    gpas.dedup();
++    let mut ranges: Vec<(u64, u64)> = Vec::new();
++    for g in gpas {
++        match ranges.last_mut() {
++            Some((s, n)) if *s + *n == g => *n += 4096,
++            _ => ranges.push((g, 4096)),
++        }
++    }
++    let t1 = std::time::Instant::now();
++    let (mut ok_bytes, mut errors, mut last_errno) = (0u64, 0u64, 0i32);
++    for (gpa, size) in &ranges {
++        let mut arg = KvmPreFaultMemory {
++            gpa: *gpa,
++            size: *size,
++            flags: 0,
++            padding: [0; 5],
++        };
++        while arg.size > 0 {
++            // SAFETY: a valid vCPU fd and a properly sized, initialized argument struct.
++            // The request is c_ulong on glibc and c_int on musl; the bit pattern is what matters.
++            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
++            let ret = unsafe { libc::ioctl(vcpu_fd.as_raw_fd(), KVM_PRE_FAULT_MEMORY as _, &mut arg) };
++            if ret < 0 {
++                let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
++                if errno == libc::EINTR || errno == libc::EAGAIN {
++                    continue;
++                }
++                errors += 1;
++                last_errno = errno;
++                break;
++            }
++        }
++        ok_bytes += *size - arg.size;
++    }
++    let prefaulted = t1.elapsed();
++    let stats = format!(
++        "{{\"reads\":{reads},\"writes\":{writes},\"missing\":{missing},\"ranges\":{},\"touch_us\":{},\"prefault_us\":{},\"prefault_bytes\":{ok_bytes},\"prefault_errors\":{errors},\"last_errno\":{last_errno}}}\n",
++        ranges.len(),
++        touched.as_micros(),
++        prefaulted.as_micros()
++    );
++    if let Ok(out) = std::env::var("ODR_PREPOPULATE_STATS") {
++        let _ = std::fs::write(out, &stats);
++    }
++}
++
+ /// 64 bytes due to alignment requirement in 3.1 of https://www.kernel.org/doc/html/v5.8/virt/kvm/devices/vcpu.html#attribute-kvm-arm-vcpu-pvtime-ipa
+ #[cfg(target_arch = "aarch64")]
+ const STEALTIME_STRUCT_MEM_SIZE: u64 = 64;
+--- a/src/vmm/src/persist.rs
++++ b/src/vmm/src/persist.rs
+@@ -381,6 +381,9 @@
+     params: &LoadSnapshotParams,
+     vm_resources: &mut VmResources,
+ ) -> Result<Arc<Mutex<Vmm>>, RestoreFromSnapshotError> {
++    if let Ok(mut p) = crate::builder::ODR_SNAPSHOT_PATH.lock() {
++        *p = Some(params.snapshot_path.clone());
++    }
+     let mut microvm_state = snapshot_state_from_file(&params.snapshot_path)?;
+     for entry in &params.network_overrides {
+         // Only the active transport carries virtio device state, so we look at whichever

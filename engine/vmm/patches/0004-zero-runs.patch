@@ -1,0 +1,137 @@
+diff --git a/src/firecracker/src/main.rs b/src/firecracker/src/main.rs
+index 0d3b813..1f305a3 100644
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -253,6 +253,11 @@ fn main_exec() -> Result<(), MainError> {
+                     .takes_value(false)
+                     .help("Print the binary version number."),
+             )
++            .arg(
++                Argument::new("odr-features")
++                    .takes_value(false)
++                    .help("Print the engine patches this build carries (engine/vmm)."),
++            )
+             .arg(
+                 Argument::new("snapshot-version")
+                     .takes_value(false)
+@@ -294,6 +299,11 @@ fn main_exec() -> Result<(), MainError> {
+         return Ok(());
+     }
+ 
++    if arguments.flag_present("odr-features") {
++        println!("zero-runs");
++        return Ok(());
++    }
++
+     if arguments.flag_present("snapshot-version") {
+         println!("v{SNAPSHOT_VERSION}");
+         return Ok(());
+diff --git a/src/vmm/src/persist.rs b/src/vmm/src/persist.rs
+index f5c8e4f..569f070 100644
+--- a/src/vmm/src/persist.rs
++++ b/src/vmm/src/persist.rs
+@@ -530,6 +530,8 @@ pub enum GuestMemoryFromFileError {
+     Restore(#[from] MemoryError),
+     /// Cannot restore hugetlbfs backed snapshot by mapping the memory file. Please use uffd.
+     HugetlbfsSnapshot,
++    /// Cannot map the image's zero runs: {0}
++    OdrZeroRuns(String),
+ }
+ 
+ fn guest_memory_from_file(
+@@ -541,9 +543,95 @@ fn guest_memory_from_file(
+     let mem_file = File::open(mem_file_path)?;
+     let guest_mem =
+         memory::snapshot_file(mem_file, mem_state.regions(), track_dirty_pages, huge_pages)?;
++    odr_zero_runs(&guest_mem, mem_file_path)?;
+     Ok(guest_mem)
+ }
+ 
++/// Engine VMM change (patch 0004): an image whose all-zero regions are absent from its memory file lists them as
++/// `zero-runs.list` next to that file (or in the file `ODR_ZERO_RUNS` names), one `<hex file offset> <hex length>`
++/// line per run. Each run is mapped as private anonymous memory over the file mapping, before KVM sees the memory:
++/// the guest reads zeros (the kernel's zero page) and its writes get pages of its own, so no page is ever created in
++/// the shared image file. Any error fails the restore, because mapping such a file whole would let the guest's zero
++/// pages grow the shared image. Uses the same mmap flags as `discard_range`, which the VMM's seccomp filter allows.
++/// The list must describe the file it sits next to: a checkpoint whose file holds pages a guest wrote into a base
++/// zero run writes its own list, or this mapping would cover those pages with zeros.
++fn odr_zero_runs(
++    regions: &[GuestRegionMmap],
++    mem_file_path: &Path,
++) -> Result<(), GuestMemoryFromFileError> {
++    use vm_memory::{GuestMemoryRegion, MemoryRegionAddress};
++    let fail = |m: String| GuestMemoryFromFileError::OdrZeroRuns(m);
++    let list = match std::env::var_os("ODR_ZERO_RUNS") {
++        Some(p) => std::path::PathBuf::from(p),
++        None => mem_file_path.with_file_name("zero-runs.list"),
++    };
++    let text = match std::fs::read_to_string(&list) {
++        Ok(t) => t,
++        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
++        Err(e) => return Err(fail(format!("read {}: {e}", list.display()))),
++    };
++    let page = 4096u64;
++    let (mut runs, mut bytes) = (0u64, 0u64);
++    for (i, line) in text.lines().enumerate() {
++        let line = line.trim();
++        if line.is_empty() {
++            continue;
++        }
++        let mut it = line.split_whitespace();
++        let (Some(o), Some(l), None) = (it.next(), it.next(), it.next()) else {
++            return Err(fail(format!("line {}: want \"<hex offset> <hex length>\"", i + 1)));
++        };
++        let off = u64::from_str_radix(o, 16).map_err(|e| fail(format!("line {}: {e}", i + 1)))?;
++        let len = u64::from_str_radix(l, 16).map_err(|e| fail(format!("line {}: {e}", i + 1)))?;
++        let end = off
++            .checked_add(len)
++            .ok_or_else(|| fail(format!("line {}: run overflows", i + 1)))?;
++        if off % page != 0 || len % page != 0 || len == 0 {
++            return Err(fail(format!("line {}: run {off:#x}+{len:#x} is not whole pages", i + 1)));
++        }
++        // A run may cross from one guest memory region into the next.
++        let mut cur = off;
++        while cur < end {
++            let region = regions
++                .iter()
++                .find(|r| {
++                    r.file_offset()
++                        .is_some_and(|fo| cur >= fo.start() && cur < fo.start() + r.len())
++                })
++                .ok_or_else(|| fail(format!("line {}: offset {cur:#x} is outside guest memory", i + 1)))?;
++            let rel = cur - region.file_offset().unwrap().start();
++            let n = (end - cur).min(region.len() - rel);
++            let host = region
++                .get_host_address(MemoryRegionAddress(rel))
++                .map_err(|e| fail(format!("line {}: {e}", i + 1)))?;
++            // SAFETY: [host, host + n) lies inside this region's mapping, which the guest has not run on yet; it is
++            // replaced in place by a private anonymous mapping of the same size and protection.
++            let p = unsafe {
++                libc::mmap(
++                    host.cast(),
++                    u64_to_usize(n),
++                    libc::PROT_READ | libc::PROT_WRITE,
++                    libc::MAP_FIXED | libc::MAP_ANONYMOUS | libc::MAP_PRIVATE | libc::MAP_NORESERVE,
++                    -1,
++                    0,
++                )
++            };
++            if p == libc::MAP_FAILED || p != host.cast() {
++                return Err(fail(format!(
++                    "line {}: mmap at {cur:#x}: {}",
++                    i + 1,
++                    std::io::Error::last_os_error()
++                )));
++            }
++            cur += n;
++        }
++        runs += 1;
++        bytes += len;
++    }
++    info!("odr_zero_runs: {runs} zero runs ({bytes} bytes) mapped as anonymous memory");
++    Ok(())
++}
++
+ /// Error type for [`guest_memory_from_uffd`]
+ #[derive(Debug, thiserror::Error, displaydoc::Display)]
+ pub enum GuestMemoryFromUffdError {
