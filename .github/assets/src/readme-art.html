@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- Source for the README hero and benchmark images. Render with .github/assets/src/render.mjs. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=block" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--panel:#f6f8fa;--line:#d0d7de;--ink:#0b0f14;--muted:#57606a;--brand:#1f8a00;--lime:#7dff1a;--chip:#062405;--bar-us:#2da100;--bar-them:#c3cad3;--code:#0b0f14}
+.dark{--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#f0f6fc;--muted:#9198a1;--brand:#7dff1a;--bar-us:#7dff1a;--bar-them:#3d444d;--code:#e6edf3}
+*{box-sizing:border-box;margin:0}
+body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.frame{background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+/* hero */
+#hero{width:840px;display:grid;grid-template-columns:1.05fr 1fr;gap:0}
+#hero .left{padding:30px 0 28px 34px;gap:22px;display:flex;flex-direction:column;justify-content:space-between}
+#hero .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.2px}
+#hero .logo svg{width:30px;height:30px}
+#hero h1{font-size:32px;line-height:1.12;letter-spacing:-1.1px;font-weight:800}
+#hero h1 em{font-style:normal;color:var(--brand)}
+#hero .sub{font-size:14.5px;color:var(--muted);line-height:1.45;margin-top:10px}
+#hero .tags{display:flex;gap:8px;flex-wrap:wrap}
+#hero .tag{font-size:11.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+#hero .right{padding:26px 28px 26px 10px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .k{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+.card .k b{color:var(--brand);letter-spacing:.4px}
+.card pre{font-size:13px;line-height:1.55;margin:9px 0 8px;color:var(--code)}
+.card pre .d{color:#cf222e}.dark .card pre .d{color:#ff7b72}
+.card pre .a{color:#1a7f37}.dark .card pre .a{color:#7ee787}
+.card pre .f{color:#8250df}.dark .card pre .f{color:#d2a8ff}
+.card .r{font-size:13px;color:var(--ink);font-weight:600}
+.card .r span{color:var(--muted);font-weight:500}
+/* bench */
+#bench{width:840px;padding:26px 30px 22px}
+#bench h2{font-size:19px;letter-spacing:-.3px;font-weight:700}
+#bench .lede{font-size:13px;color:var(--muted);margin-top:4px}
+#bench .legend{display:flex;gap:18px;font-size:12.5px;color:var(--muted);margin:16px 0 6px}
+#bench .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.row{display:grid;grid-template-columns:250px 1fr 64px;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .name{font-size:13.5px;font-weight:600}
+.row .name small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:5px}
+.bar{height:14px;border-radius:4px;display:flex;align-items:center}
+.bar span{font-size:11.5px;font-weight:600;margin-left:calc(100% + 8px);white-space:nowrap}
+.bar.us{background:var(--bar-us)}.bar.them{background:var(--bar-them)}
+.bar.us span{color:var(--ink)}.bar.them span{color:var(--muted)}
+.x{font-size:17px;font-weight:800;color:var(--brand);text-align:right;letter-spacing:-.4px}
+#bench .foot{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5}
+/* arch */
+#arch{width:840px;padding:26px 30px 24px}
+#arch h2{font-size:19px;letter-spacing:-.3px;font-weight:700}
+#arch .lede{font-size:13px;color:var(--muted);margin-top:4px}
+#arch .flow{display:grid;grid-template-columns:132px 92px 150px 92px 1fr;align-items:center;margin-top:20px}
+.node{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;font-weight:600;line-height:1.35}
+.node small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:4px}
+.node.brand{border-color:var(--brand)}
+.arrow{position:relative;height:2px;background:var(--muted);margin:0 8px}
+.arrow:after{content:"";position:absolute;right:-1px;top:-4px;border-left:7px solid var(--muted);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.arrow span{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:600;color:var(--muted);text-align:center;width:76px;line-height:1.3}
+.vm{border:1.5px dashed var(--line);border-radius:14px;padding:12px}
+.vm .t{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:0 0 9px 2px}
+.vm .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vm .c{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 11px;font-size:12px;font-weight:600;line-height:1.3}
+.vm .c small{display:block;font-weight:500;color:var(--muted);font-size:10.5px;margin-top:3px}
+</style></head>
+<body>
+<div id="hero" class="frame">
+  <div class="left">
+    <div class="logo"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14.5" fill="#062405"/><path fill-rule="evenodd" fill="#7dff1a" d="M55 32C55 44.17 53.94 44.92 54.11 44.37C53.02 47.92 50.3 49.72 51.34 48.82C48.86 50.98 44.3 51.67 46.23 51.22C41.61 52.29 31.15 52 32 52C32.85 52 22.39 52.29 17.77 51.22C19.7 51.67 15.14 50.98 12.66 48.82C13.7 49.72 10.98 47.92 9.89 44.37C10.06 44.92 9 44.17 9 32C9 19.83 10.06 19.08 9.89 19.63C10.98 16.08 13.7 14.28 12.66 15.18C15.14 13.02 19.7 12.33 17.77 12.78C22.39 11.71 32.85 12 32 12C31.15 12 41.61 11.71 46.23 12.78C44.3 12.33 48.86 13.02 51.34 15.18C50.3 14.28 53.02 16.08 54.11 19.63C53.94 19.08 55 19.83 55 32ZM26.98 31.6L18 22.62A2.4 2.4 0 0 0 14.61 26.01L20.19 31.6L14.61 37.19A2.4 2.4 0 0 0 18 40.58ZM31.66 32.41A9.5 9.5 0 0 1 50.01 32.41A2.4 2.4 0 0 1 45.38 33.65A4.7 4.7 0 0 0 36.3 33.65A2.4 2.4 0 0 1 31.66 32.41Z"/></svg>BlinkVM</div>
+    <div>
+      <h1>Fast Linux microVMs<br>for <em>CI</em> and <em>AI agents</em>.</h1>
+      <p class="sub">Hosted GitHub Actions runners and E2B-compatible<br>sandboxes, each on its own VM, billed per second.</p>
+    </div>
+    <div class="tags"><span class="tag">GitHub Actions</span><span class="tag">AI agents</span><span class="tag">RL environments</span></div>
+  </div>
+  <div class="right">
+    <div class="card">
+      <div class="k">CI runners <b>67% less per minute</b></div>
+<pre class="mono">jobs:
+  test:
+<span class="d">-   runs-on: ubuntu-latest</span>
+<span class="a">+   runs-on: blink</span></pre>
+      <div class="r">$0.002/min <span>vs $0.006/min on GitHub, 2 vCPU</span></div>
+    </div>
+    <div class="card">
+      <div class="k">Sandboxes <b>2.2&times; faster resume than E2B</b></div>
+<pre class="mono">const sbx = await Sandbox.<span class="f">create</span>()
+await sbx.<span class="f">runCode</span>("print(6 * 7)")</pre>
+      <div class="r">176 ms p50 resume after a 10 s pause <span>vs 383 ms</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="bench" class="frame">
+  <h2>Sandbox speed, BlinkVM vs E2B</h2>
+  <p class="lede">Median (p50) time per operation, measured the same way on both. Lower is faster.</p>
+  <div class="legend"><span><i style="background:var(--bar-us)"></i>BlinkVM</span><span><i style="background:var(--bar-them)"></i>E2B</span></div>
+  <div id="rows"></div>
+  <p class="foot">Measured Dec 16, 2026: BlinkVM in AWS us-west-2, E2B in Google Cloud us-west1, n = 10 to 30 per line. Each line&rsquo;s client, size, raw rows and method: blinkvm.dev/benchmarks/sandboxes</p>
+</div>
+
+<div id="arch" class="frame">
+  <h2>How a sandbox starts</h2>
+  <p class="lede">Every sandbox is a copy-on-write clone of a warm snapshot, in its own jailed Firecracker microVM.</p>
+  <div class="flow">
+    <div class="node">Your agent<small>SDK, CLI, MCP or REST</small></div>
+    <div class="arrow"><span>REST<br>/v1/sandboxes</span></div>
+    <div class="node brand">odr-hostd<small>Pool of ready clones of a warm golden snapshot</small></div>
+    <div class="arrow"><span>16.3 ms cold<br>0.85 ms warm</span></div>
+    <div class="vm"><div class="t">One microVM per sandbox</div><div class="g">
+      <div class="c">Firecracker v1.18.0<small>+ 10 patches, seccomp jail</small></div>
+      <div class="c">Copy-on-write disk<small>XFS reflink clone of the rootfs</small></div>
+      <div class="c">Own network<small>netns, nftables, DNS egress filter</small></div>
+      <div class="c">Guest agent<small>commands, files, PTYs over vsock</small></div>
+    </div></div>
+  </div>
+</div>
+<script>
+const lines=[
+ ["Resume after a 10-second pause","n = 12 per provider",176,383],
+ ["Resume a computer-use desktop","to its live view, n = 10",705,1128],
+ ["Run a shell command","n = 30 per provider",10.6,33.3],
+ ["Write a 4 KiB file","n = 30 per provider",5.7,22.1],
+ ["Read a 4 KiB file","n = 30 per provider",4.5,22.4],
+];
+const fmt=v=>v>=100?Math.round(v).toLocaleString("en-US")+" ms":v+" ms";
+document.getElementById("rows").innerHTML=lines.map(([n,s,us,them])=>{
+ const max=them;const w=v=>(v/max*78).toFixed(1)+"%";
+ return `<div class="row"><div class="name">${n}<small>${s}</small></div><div class="bars"><div class="bar us" style="width:${w(us)}"><span>${fmt(us)}</span></div><div class="bar them" style="width:${w(them)}"><span>${fmt(them)}</span></div></div><div class="x">${(them/us).toFixed(1)}&times;</div></div>`}).join("");
+if(location.hash==="#dark")document.body.classList.add("dark");
+</script>
+</body></html>
