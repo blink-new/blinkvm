@@ -21,6 +21,7 @@
   <a href="https://github.com/blink-new/blinkvm/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/blink-new/blinkvm/ci.yml?branch=main&style=flat&label=CI" alt="CI"></a>
   <a href="https://www.npmjs.com/package/@blinkdotnew/blinkvm"><img src="https://img.shields.io/npm/v/%40blinkdotnew%2Fblinkvm?style=flat&logo=npm&label=npm" alt="npm"></a>
   <a href="https://pypi.org/project/blinkvm/"><img src="https://img.shields.io/pypi/v/blinkvm?style=flat&logo=pypi&label=PyPI" alt="PyPI"></a>
+  <a href="https://glama.ai/mcp/servers/blink-new/blinkvm"><img src="https://glama.ai/mcp/servers/blink-new/blinkvm/badges/score.svg" alt="blinkvm-mcp on Glama" height="20"></a>
   <a href="#the-10-firecracker-v1180-patches"><img src="https://img.shields.io/badge/Firecracker-v1.18.0%20%2B%2010%20patches-orange?style=flat" alt="Firecracker v1.18.0 + 10 patches"></a>
 </p>
 
