@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "blinkvm-sandbox": {
+      "command": "npx",
+      "args": ["-y", "@blinkdotnew/blinkvm-mcp@1.0.4"]
+    },
+    "blinkvm-ci": {
+      "command": "npx",
+      "args": ["-y", "@blinkdotnew/blinkvm-ci-mcp@0.1.0"]
+    }
+  }
+}

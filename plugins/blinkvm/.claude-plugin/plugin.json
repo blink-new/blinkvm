@@ -1,0 +1,32 @@
+{
+  "name": "blinkvm",
+  "version": "0.1.0",
+  "description": "Run untrusted or AI-written code in BlinkVM microVM sandboxes, and move GitHub Actions jobs to BlinkVM runners with one runs-on line. Bundles the BlinkVM sandbox and CI MCP servers and a skill with the one-call paths.",
+  "author": {
+    "name": "BlinkVM",
+    "email": "support@blinkvm.dev",
+    "url": "https://blinkvm.dev"
+  },
+  "homepage": "https://blinkvm.dev/docs/sandboxes/quickstart/",
+  "repository": "https://github.com/blink-new/blinkvm",
+  "license": "MIT",
+  "keywords": [
+    "sandbox",
+    "code-interpreter",
+    "microvm",
+    "firecracker",
+    "github-actions",
+    "ci",
+    "runners",
+    "mcp"
+  ],
+  "icon": ".claude-plugin/icon.png",
+  "network": {
+    "hosts": [
+      "api.blinkvm.dev",
+      "*.blinkvm.dev",
+      "blinkvm.dev",
+      "registry.npmjs.org"
+    ]
+  }
+}

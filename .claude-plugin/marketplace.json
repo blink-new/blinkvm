@@ -1,0 +1,20 @@
+{
+  "name": "blinkvm",
+  "owner": {
+    "name": "BlinkVM",
+    "email": "support@blinkvm.dev",
+    "url": "https://blinkvm.dev"
+  },
+  "metadata": {
+    "description": "BlinkVM for Claude Code: microVM sandboxes for AI-written code and faster GitHub Actions runners."
+  },
+  "plugins": [
+    {
+      "name": "blinkvm",
+      "source": "./plugins/blinkvm",
+      "description": "Run untrusted or AI-written code in BlinkVM microVM sandboxes, and move GitHub Actions jobs to BlinkVM runners with one runs-on line.",
+      "category": "development",
+      "tags": ["sandbox", "code-execution", "microvm", "github-actions", "ci", "mcp"]
+    }
+  ]
+}
