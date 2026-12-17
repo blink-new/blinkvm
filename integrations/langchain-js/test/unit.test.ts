@@ -93,6 +93,8 @@ describe('BlinkVMSandbox', () => {
     const s = await BlinkVMSandbox.create();
     n.files.read.mockRejectedValueOnce(new Error('connection reset'));
     await expect(s.downloadFiles(['/a'])).rejects.toThrow('connection reset');
+    n.files.write.mockRejectedValueOnce(sdk.named('SandboxNotFoundError', { status: 404 }));
+    await expect(s.uploadFiles([['/a', new Uint8Array([1])]])).rejects.toMatchObject({ name: 'SandboxNotFoundError' });
   });
 
   it('uploads initial files and fails creation when one is refused', async () => {

@@ -64,6 +64,8 @@ function fileError(error: unknown): FileOperationError | null {
   const name = (error as { name?: string })?.name;
   const status = (error as { status?: number })?.status;
   const message = String((error as { message?: string })?.message ?? error).toLowerCase();
+  // A deleted or expired sandbox is not a per-file error: let it surface.
+  if (name === 'SandboxNotFoundError') return null;
   if (name === 'FileNotFoundError' || name === 'NotFoundError' || status === 404) return 'file_not_found';
   if (status === 403 || message.includes('permission denied')) return 'permission_denied';
   if (message.includes('is a directory') || message.includes('is_directory')) return 'is_directory';
