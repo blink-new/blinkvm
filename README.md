@@ -2,102 +2,58 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. Change runs-on to blink for $0.002 a minute instead of $0.006 on GitHub, or create an E2B-compatible sandbox that resumes in 176 ms (p50) instead of 383 ms on E2B." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. GitHub Actions runners at 67% less per minute than GitHub's same size. E2B-compatible sandboxes that resume 2.2 times faster than E2B. $0.0576 per hour for a 2 vCPU, 2 GiB sandbox." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
+
+<p align="center"><b>GitHub Actions runners and AI agent sandboxes on fast Linux microVMs. Billed per second.</b></p>
 
 <p align="center">
   <a href="https://app.blinkvm.dev/signup"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-start-dark.png"><img alt="Start free" src=".github/assets/readme-btn-start-light.png" height="44"></picture></a>&nbsp;&nbsp;<a href="https://blinkvm.dev/docs/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-docs-dark.png"><img alt="Read the docs" src=".github/assets/readme-btn-docs-light.png" height="44"></picture></a>
 </p>
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/@blinkdotnew/blinkvm"><img src="https://img.shields.io/npm/v/%40blinkdotnew%2Fblinkvm?style=flat-square&label=npm&color=2da100" alt="npm"></a>
-  <a href="https://pypi.org/project/blinkvm/"><img src="https://img.shields.io/pypi/v/blinkvm?style=flat-square&label=PyPI&color=2da100" alt="PyPI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/engine-AGPL--3.0-555?style=flat-square" alt="Engine: AGPL-3.0"></a>
-  <a href="#repository-layout-and-licenses"><img src="https://img.shields.io/badge/SDKs-Apache--2.0-555?style=flat-square" alt="SDKs: Apache-2.0"></a>
-</p>
-
-BlinkVM runs **GitHub Actions jobs** and **AI agent sandboxes** on fresh Linux VMs, billed per second. This repository holds the open-source Firecracker microVM engine behind it, plus the SDKs, CLI and MCP servers.
-
-| | [**CI runners →**](#ci-runners-change-one-line) | [**Sandboxes →**](#sandboxes-run-code-an-ai-wrote) |
-| --- | --- | --- |
-| **Start** | Change `runs-on: ubuntu-latest` to `runs-on: blink` | `Sandbox.create()` in TypeScript or Python, or keep your E2B code |
-| **Price** | From $0.002/min, 67% less than GitHub's same-size runner | $0.0576/hour for 2 vCPU / 2 GiB; paused sandboxes pay no compute |
-| **Measured** | [Same-size scorecard with raw rows](https://blinkvm.dev/benchmarks/) | Resumes 2.2&times; faster than E2B ([raw rows](https://blinkvm.dev/benchmarks/sandboxes/)) |
-
-## CI runners: change one line
-
-Install the [BlinkVM GitHub App](https://app.blinkvm.dev/signup), then point a job at a BlinkVM label:
+**CI runners:** install the [GitHub App](https://app.blinkvm.dev/signup), then change one line.
 
 ```yaml
 jobs:
   test:
-    runs-on: blink # was: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm test
+    runs-on: blink  # was: ubuntu-latest
 ```
 
-Your steps, actions, secrets and `actions/cache` stay as they are. Each job boots its own VM on Ubuntu 26.04, matching `ubuntu-latest`, and the VM is wiped when the job ends.
+**Sandboxes:** `pip install blinkvm`, set `BLINK_SANDBOX_API_KEY`, then run code.
+
+```python
+from blinkvm import Sandbox
+with Sandbox.create("code-interpreter-v1") as sbx:
+    print(sbx.run_code("print(6 * 7)").logs.stdout[0])  # 42
+```
+
+## GitHub Actions runners, 67% cheaper
 
 <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-ci-light.png">
-    <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
-  </picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-ci-light.png">
+  <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
+</picture>
 
-Pick a size by label: `blink`, `blink-4vcpu`, `blink-8vcpu` or `blink-16vcpu` on x64, and `blink-arm64` to `blink-arm64-16vcpu` on native arm64 ([every label](https://blinkvm.dev/docs/runners/labels/)). Billing is per second of job time with no minimum. In our 32-repository compatibility suite, 27 repositories matched GitHub on every Linux job.
+- **Fresh VM per job.** Ubuntu 26.04, like `ubuntu-latest`. Wiped when the job ends.
+- **Per-second billing.** Boot and teardown are free.
+- **Same workflows.** Steps, secrets and `actions/cache` work unchanged.
+- **x64 and arm64,** 2 to 16 vCPUs. See [every label](https://blinkvm.dev/docs/runners/labels/).
 
-To switch every eligible job in a repository at once, the `blinkvm-agent` CLI opens a pull request (`blinkvm-agent switch --rollback` undoes it):
+<details>
+<summary><b>Switch every job with one command</b></summary>
+
+The CLI opens a pull request. `blinkvm-agent switch --rollback` undoes it.
 
 ```sh
 curl -fsSL https://blinkvm.dev/install.sh | sh
 blinkvm-agent switch --dir . --pr
 ```
 
-## Sandboxes: run code an AI wrote
+</details>
 
-Each sandbox is a microVM with its own kernel, disk and network, so code an agent writes never runs on your machine or next to another sandbox. [Create a sandbox key](https://app.blinkvm.dev/signup) and set it:
-
-```sh
-export BLINK_SANDBOX_API_KEY=odr_sk_...
-```
-
-**TypeScript** (`npm install @blinkdotnew/blinkvm`):
-
-```ts
-import { Sandbox } from "@blinkdotnew/blinkvm";
-
-const sandbox = await Sandbox.create("code-interpreter-v1");
-const execution = await sandbox.runCode("x = 6 * 7\nprint(x)");
-console.log(execution.logs.stdout.join("")); // 42
-await sandbox.kill();
-```
-
-**Python** (`pip install blinkvm`):
-
-```python
-from blinkvm import Sandbox
-
-with Sandbox.create("code-interpreter-v1") as sandbox:
-    execution = sandbox.run_code("x = 6 * 7\nprint(x)")
-    print("".join(execution.logs.stdout), end="")  # 42
-```
-
-**Already on E2B?** Keep your E2B SDK code and point it at BlinkVM with two variables ([migration guide](https://blinkvm.dev/docs/migrate/e2b/)):
-
-```sh
-export E2B_DOMAIN=blinkvm.dev
-export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
-```
-
-What teams run in sandboxes:
-
-- **Coding agents and code interpreters:** commands, files, terminals, ports with preview URLs, and `runCode`, which returns output, results and tracebacks in one call.
-- **Computer use:** Blink's computer-use agent resumes a desktop to its live view in 705 ms (p50), against 1,128 ms on E2B.
-- **RL training environments:** fork one running microVM into up to 20 copies from a single capture, then pause and resume each rollout with its files and processes.
-
-## Sandbox speed, measured
+## E2B-compatible sandboxes for AI agents
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-bench-dark.png">
@@ -105,46 +61,65 @@ What teams run in sandboxes:
   <img alt="Sandbox speed, BlinkVM vs E2B, p50: resume after a 10-second pause 176 ms vs 383 ms (2.2x); resume a computer-use desktop 705 ms vs 1,128 ms (1.6x); run a shell command 10.6 ms vs 33.3 ms (3.1x); write a 4 KiB file 5.7 ms vs 22.1 ms (3.9x); read a 4 KiB file 4.5 ms vs 22.4 ms (5.0x)." src=".github/assets/readme-bench-light.png" width="100%">
 </picture>
 
-- **Sandboxes:** every number above is computed from [raw rows you can download](https://blinkvm.dev/benchmarks/sandboxes/), with a script that recomputes them.
-- **Sandbox price:** $0.0576/hour for 2 vCPU / 2 GiB; E2B and Daytona list $0.1332/hour for the same size ([pricing, read Dec 16, 2026](https://blinkvm.dev/pricing/)).
-- **CI runners:** the [same-size CI scorecard](https://blinkvm.dev/benchmarks/) runs builds on `blink-4vcpu` and GitHub's 4-vCPU `ubuntu-latest` side by side, with [raw rows](https://blinkvm.dev/benchmarks/data.csv).
+- **Coding agents:** commands, files, terminals, ports and `run_code`.
+- **Computer use:** a desktop that resumes to its live view in 705 ms.
+- **RL environments:** fork one running sandbox into up to 20 copies.
+- **Price:** $0.0576/hour for 2 vCPU, 2 GiB. Paused sandboxes pay no compute.
+
+Every number comes from [raw rows you can download](https://blinkvm.dev/benchmarks/sandboxes/).
+
+<details>
+<summary><b>TypeScript</b></summary>
+
+```ts
+import { Sandbox } from "@blinkdotnew/blinkvm"; // npm install @blinkdotnew/blinkvm
+
+const sandbox = await Sandbox.create("code-interpreter-v1");
+const execution = await sandbox.runCode("x = 6 * 7\nprint(x)");
+console.log(execution.logs.stdout.join("")); // 42
+await sandbox.kill();
+```
+
+</details>
+
+<details>
+<summary><b>Already on E2B? Keep your code</b></summary>
+
+Set two variables. See the [migration guide](https://blinkvm.dev/docs/migrate/e2b/).
+
+```sh
+export E2B_DOMAIN=blinkvm.dev
+export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
+```
+
+</details>
 
 ## Pricing
 
-One account covers both products. New teams get a $10 one-time credit; prepaid credit never expires.
+- **Free:** $10 credit to start.
+- **Pay as you go:** no monthly fee. Credit never expires.
+- **Team, Growth, Scale:** from $49/month for more sandboxes and vCPUs at once.
 
-| Plan | Monthly fee | Sandboxes at once | CI vCPUs at once |
-| --- | ---: | ---: | ---: |
-| Free | $0 | 10 | 8 |
-| Pay as you go | $0 + usage | 100 | 256 |
-| Team | $49 + usage | 500 | 1,024 |
-| Growth | $249 + usage | 2,000 | 1,024 |
-| Scale | $749 + usage | 5,000 | 1,024 |
+See [all plans and rates](https://blinkvm.dev/pricing/).
 
-Full rates, spend limits and FAQ: [blinkvm.dev/pricing](https://blinkvm.dev/pricing/).
-
-## Use it from your coding agent
-
-The Claude Code plugin bundles the sandbox and CI MCP servers and a skill:
+## Use with coding agents (MCP)
 
 ```text
 /plugin marketplace add blink-new/blinkvm
 /plugin install blinkvm@blinkvm
 ```
 
-Other agents can use [`@blinkdotnew/blinkvm-mcp`](sdk/mcp/) for sandboxes, [`@blinkdotnew/blinkvm-ci-mcp`](mcp/) for CI, the [LangChain and Mastra backends](integrations/), and [blinkvm.dev/agents.md](https://blinkvm.dev/agents.md).
+The Claude Code plugin adds sandbox and CI tools. Other agents can use the [MCP servers](sdk/mcp/) or [LangChain and Mastra](integrations/).
 
-## Self-host the open-source engine
+## Self-host the open-source Firecracker engine
 
-The engine runs on any Linux machine with `/dev/kvm`. One daemon, `odr-hostd`, keeps a pool of ready clones of a warm Firecracker snapshot and serves the same `/v1/sandboxes` API as BlinkVM Cloud, so both SDKs work against it by setting `BLINK_SANDBOX_URL`.
+Run sandboxes on your own Linux host with `/dev/kvm`. The same SDKs work against it.
 
-**Engine speed on one host.** These are measured on the host itself, so they leave out the network round trip that the cloud numbers above include.
+- **16.3 ms** cold restore (p50).
+- **0.85 ms** warm resume (p50).
+- **45 of 45** isolation checks pass.
 
-| On an AWS `c8i.4xlarge` host (Ubuntu 24.04, KVM, `n=30`) | p50 | p99 |
-| --- | ---: | ---: |
-| Cold snapshot restore to a live guest agent | **16.3 ms** | 18.8 ms |
-| Warm resume of a paused microVM | **0.85 ms** | 1.22 ms |
-| Isolation checks passing (`odr-isolation pair`) | **45 / 45** | |
+Measured on one AWS `c8i.4xlarge` host, `n=30`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-arch-dark.png">
@@ -153,18 +128,18 @@ The engine runs on any Linux machine with `/dev/kvm`. One daemon, `odr-hostd`, k
 </picture>
 
 <details>
-<summary><strong>Self-hosted quickstart (on an Ubuntu 24.04 host with KVM)</strong></summary>
+<summary><b>Self-hosted quickstart (Ubuntu 24.04 host with KVM)</b></summary>
 
-**Requirements:** Ubuntu 24.04 on x86-64 with `/dev/kvm`, root, Go 1.26, Rust (`rustup target add x86_64-unknown-linux-musl`), and build tools:
+**Needs:** Ubuntu 24.04 on x86-64 with `/dev/kvm`, root, Go 1.26, Rust and build tools.
 
 ```sh
 apt-get update && apt-get install -y \
   build-essential flex bison bc libelf-dev libssl-dev zstd jq xfsprogs nftables iptables
 ```
 
-Install Docker on the host (or build the rootfs on another machine with Docker). `serve-local` adds its own `odr*` `FORWARD` rules so VM egress works even when Docker sets the host's default `FORWARD` policy to `DROP`.
+Install Docker too, or build the rootfs on another machine.
 
-Golden snapshots and clone work directories must live on the same XFS filesystem with reflinks enabled:
+Put snapshots and clones on one XFS filesystem with reflinks:
 
 ```sh
 mkdir -p /srv
@@ -173,7 +148,7 @@ mkfs.xfs -m reflink=1 /var/lib/srv.xfs
 mount -o loop /var/lib/srv.xfs /srv
 ```
 
-**1. Clone the repository and install Firecracker v1.18.0** (stock release, or build the patched VMM with `engine/vmm/build.sh /usr/local/bin/firecracker`):
+**1. Clone and install Firecracker v1.18.0.** Or build the patched VMM with `engine/vmm/build.sh`.
 
 ```sh
 git clone https://github.com/blink-new/blinkvm && cd blinkvm
@@ -183,7 +158,7 @@ curl -fsSL $FC/firecracker-v1.18.0-x86_64.tgz | tar -xz
 install -m 0755 release-v1.18.0-x86_64/firecracker-v1.18.0-x86_64 /usr/local/bin/firecracker
 ```
 
-**2. Build the guest kernel and default sandbox template rootfs:**
+**2. Build the guest kernel and rootfs.**
 
 ```sh
 image/microvm/build-kernel.sh /srv/vmlinux
@@ -191,7 +166,7 @@ image/microvm/template-from-image.sh sandbox/agent/internal/host/sandbox-image d
 zstd -d default.ext4.zst -o /srv/default.ext4
 ```
 
-**3. Build the host daemon and static guest agents, then install the guest agents into the rootfs:**
+**3. Build the daemon and guest agents.**
 
 ```sh
 (cd host && go build -o /usr/local/bin/odr-hostd ./cmd/odr-hostd \
@@ -205,7 +180,7 @@ m=$(mktemp -d) && mount -o loop /srv/default.ext4 "$m" \
   && umount "$m" && rmdir "$m"
 ```
 
-**4. Create the golden snapshot and start the local API on `127.0.0.1:8080`** (prints a fresh API key):
+**4. Snapshot and serve on `127.0.0.1:8080`.** It prints an API key.
 
 ```sh
 odr-hostd golden --kernel /srv/vmlinux --rootfs /srv/default.ext4 \
@@ -213,16 +188,20 @@ odr-hostd golden --kernel /srv/vmlinux --rootfs /srv/default.ext4 \
 odr-hostd serve-local --golden /srv/golden/default --work /srv/vms --ready 4 --max-vms 32
 ```
 
-**5. Point an SDK at it:**
+**5. Point an SDK at it.**
 
 ```sh
 export BLINK_SANDBOX_URL=http://127.0.0.1:8080
 export BLINK_SANDBOX_API_KEY=<key printed by serve-local>
 ```
 
-`serve-local` accepts `--golden name=/path` multiple times to serve several templates, and `--listen 0.0.0.0:8080` with `BLINKVM_LOCAL_KEY=...` (or `--api-key ...`) to accept remote calls behind a TLS proxy. Pause in `serve-local` freezes the microVM in host memory (`checkpointStored: false`); persistent object-stored pause and resume is part of [BlinkVM Cloud](https://blinkvm.dev). `Ctrl-C` tears down every sandbox, Firecracker process, network namespace and `odr*` nftables/iptables rule. `GET /healthz` reports ready clones, active sandboxes and loaded templates.
+- Serve more templates: repeat `--golden name=/path`.
+- Accept remote calls: `--listen 0.0.0.0:8080` with `--api-key`, behind TLS.
+- Pause keeps the VM in host memory. Stored pause is in [BlinkVM Cloud](https://blinkvm.dev).
+- `Ctrl-C` removes every VM, namespace and firewall rule.
+- `GET /healthz` reports ready clones and active sandboxes.
 
-Reproduce the latency numbers on your own host:
+Reproduce the latency numbers:
 
 ```sh
 # Cold restore, paused hand-out and warm resume (p50/p90/p99):
@@ -234,7 +213,7 @@ odr-hostd restore --golden /srv/golden/default --n 20
 </details>
 
 <details>
-<summary><strong>Verify isolation yourself (45 checks)</strong></summary>
+<summary><b>Verify isolation yourself (45 checks)</b></summary>
 
 ```sh
 (cd host && go build -o /usr/local/bin/odr-isolation ./cmd/odr-isolation)
@@ -242,14 +221,14 @@ odr-isolation pair --golden /srv/golden/default --vmm /usr/local/bin/firecracker
 odr-isolation audit --pid <VMM pid> --jail <dir>
 ```
 
-`odr-isolation pair` boots two Firecracker microVMs in separate jails and runs 45 checks (filesystem jails, seccomp filters, file descriptors, cross-VM network denial and post-exit cleanup), printed as JSON lines. Further checks (carryover between runs, core scheduling, disk quotas, and `net-suite`, which expects the CI runner image with passwordless `sudo`) are listed in [`host/cmd/odr-isolation/main.go`](host/cmd/odr-isolation/main.go).
+`pair` boots two microVMs and checks jails, seccomp, file descriptors, cross-VM network and cleanup. More checks: [`odr-isolation/main.go`](host/cmd/odr-isolation/main.go).
 
 </details>
 
 <details>
-<summary><strong>The 10 Firecracker v1.18.0 patches</strong></summary>
+<summary><b>The 10 Firecracker v1.18.0 patches</b></summary>
 
-BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/patches/`](engine/vmm/patches/). [`engine/vmm/build.sh`](engine/vmm/build.sh) builds the static musl binary and seccomp filters reproducibly; its SHA-256 matches [`engine/vmm/firecracker-odr.sha256`](engine/vmm/firecracker-odr.sha256). Each patch advertises itself through `firecracker --odr-features`, and `odr-hostd` turns a feature on only when the binary reports it.
+Patches live in [`engine/vmm/patches/`](engine/vmm/patches/). [`build.sh`](engine/vmm/build.sh) builds them reproducibly; the binary matches [`firecracker-odr.sha256`](engine/vmm/firecracker-odr.sha256).
 
 | Patch | What it does |
 | --- | --- |
@@ -267,7 +246,7 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 </details>
 
 <details>
-<summary><strong>Self-hosted vs BlinkVM Cloud</strong></summary>
+<summary><b>Self-hosted vs BlinkVM Cloud</b></summary>
 
 | | Self-hosted (`odr-hostd serve-local`) | [BlinkVM Cloud](https://blinkvm.dev) |
 | --- | --- | --- |
@@ -280,12 +259,12 @@ BlinkVM pins Firecracker v1.18.0 and ships ten focused patches in [`engine/vmm/p
 
 </details>
 
-## Repository layout and licenses
+## License
 
-The microVM engine, daemon, guest agents and image builders are licensed under the [GNU Affero General Public License v3.0](LICENSE): if you run a modified version as a network service, you must make its source available to users of that service. The SDKs, sandbox MCP server and CLI are Apache-2.0, and the CI agent kit is MIT (see each folder's `LICENSE` file). Copyright 1Flow, Inc.
+The engine is [AGPL-3.0](LICENSE). The SDKs, CLI and sandbox MCP server are Apache-2.0. The CI agent kit is MIT. Copyright 1Flow, Inc.
 
 <details>
-<summary><strong>Every folder and its license</strong></summary>
+<summary><b>Every folder and its license</b></summary>
 
 | Folder | What it is | License |
 | --- | --- | --- |

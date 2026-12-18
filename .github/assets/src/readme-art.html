@@ -89,6 +89,12 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 #ci .row{grid-template-columns:200px 1fr 96px}
 #ci .x{font-size:15px}
 #ci .name code{font-family:"JetBrains Mono",monospace;font-size:13.5px}
+#hero .right{gap:12px}
+.stat{display:grid;grid-template-columns:118px 1fr;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.stat .n{font-size:34px;font-weight:800;letter-spacing:-1.2px;color:var(--brand)}
+.stat .l b{display:block;font-size:15px;font-weight:700}
+.stat .l span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.stat code{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink)}
 </style></head>
 <body>
 <div id="hero" class="frame">
@@ -96,25 +102,14 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
     <div class="logo"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14.5" fill="#062405"/><path fill-rule="evenodd" fill="#7dff1a" d="M55 32C55 44.17 53.94 44.92 54.11 44.37C53.02 47.92 50.3 49.72 51.34 48.82C48.86 50.98 44.3 51.67 46.23 51.22C41.61 52.29 31.15 52 32 52C32.85 52 22.39 52.29 17.77 51.22C19.7 51.67 15.14 50.98 12.66 48.82C13.7 49.72 10.98 47.92 9.89 44.37C10.06 44.92 9 44.17 9 32C9 19.83 10.06 19.08 9.89 19.63C10.98 16.08 13.7 14.28 12.66 15.18C15.14 13.02 19.7 12.33 17.77 12.78C22.39 11.71 32.85 12 32 12C31.15 12 41.61 11.71 46.23 12.78C44.3 12.33 48.86 13.02 51.34 15.18C50.3 14.28 53.02 16.08 54.11 19.63C53.94 19.08 55 19.83 55 32ZM26.98 31.6L18 22.62A2.4 2.4 0 0 0 14.61 26.01L20.19 31.6L14.61 37.19A2.4 2.4 0 0 0 18 40.58ZM31.66 32.41A9.5 9.5 0 0 1 50.01 32.41A2.4 2.4 0 0 1 45.38 33.65A4.7 4.7 0 0 0 36.3 33.65A2.4 2.4 0 0 1 31.66 32.41Z"/></svg>BlinkVM</div>
     <div>
       <h1>Fast Linux microVMs<br>for <em>CI</em> and <em>AI agents</em>.</h1>
-      <p class="sub">Hosted GitHub Actions runners and E2B-compatible sandboxes, each on its own VM, billed per second.</p>
+      <p class="sub">GitHub Actions runners and E2B-compatible sandboxes, each on its own VM.</p>
     </div>
-    <div class="meta">Open-source engine &middot; TypeScript and Python SDKs</div>
+    <div class="meta">Billed per second &middot; Open-source engine</div>
   </div>
   <div class="right">
-    <div class="card">
-      <div class="k">CI runners <b>67% less per minute</b></div>
-<pre class="mono">jobs:
-  test:
-<span class="d">-   runs-on: ubuntu-latest</span>
-<span class="a">+   runs-on: blink</span></pre>
-      <div class="r">$0.002/min <span>vs $0.006/min on GitHub, 2 vCPU</span></div>
-    </div>
-    <div class="card">
-      <div class="k">Sandboxes <b>2.2&times; faster resume than E2B</b></div>
-<pre class="mono">with Sandbox.<span class="f">create</span>("code-interpreter-v1") as s:
-    s.<span class="f">run_code</span>("print(6 * 7)")  <span class="c"># 42</span></pre>
-      <div class="r">176 ms resume after a 10 s pause, p50 <span>vs 383 ms</span></div>
-    </div>
+    <div class="stat"><div class="n">67%</div><div class="l"><b>less per CI minute</b><span>vs GitHub, same-size runner</span></div></div>
+    <div class="stat"><div class="n">2.2&times;</div><div class="l"><b>faster sandbox resume</b><span>vs E2B, p50</span></div></div>
+    <div class="stat"><div class="n">$0.06</div><div class="l"><b>per sandbox hour</b><span>$0.0576 for 2 vCPU, 2 GiB</span></div></div>
   </div>
 </div>
 
