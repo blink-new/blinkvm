@@ -22,7 +22,7 @@ jobs:
     runs-on: blink  # was: ubuntu-latest
 ```
 
-**Sandboxes:** [get an API key](https://app.blinkvm.dev/signup), set `BLINK_SANDBOX_API_KEY`, then run code.
+**Sandboxes:** [get an API key](https://app.blinkvm.dev/signup) (new teams add a card), set `BLINK_SANDBOX_API_KEY`, then run code.
 
 ```python
 from blinkvm import Sandbox  # pip install blinkvm
@@ -37,9 +37,12 @@ with Sandbox.create("code-interpreter-v1") as sbx:
 import { Sandbox } from "@blinkdotnew/blinkvm"; // npm install @blinkdotnew/blinkvm
 
 const sandbox = await Sandbox.create("code-interpreter-v1");
-const execution = await sandbox.runCode("x = 6 * 7\nprint(x)");
-console.log(execution.logs.stdout.join("")); // 42
-await sandbox.kill();
+try {
+  const execution = await sandbox.runCode("x = 6 * 7\nprint(x)");
+  console.log(execution.logs.stdout.join("")); // 42
+} finally {
+  await sandbox.kill();
+}
 ```
 
 </details>
@@ -90,7 +93,7 @@ jobs:
 <details>
 <summary><b>Switch eligible jobs with one command</b></summary>
 
-The CLI rewrites eligible `runs-on` lines and opens a pull request. `blinkvm-agent switch --rollback` restores the files it changed.
+Run it on an up-to-date default branch with clean workflows, after `gh auth login`. The CLI rewrites eligible `runs-on` lines and opens a pull request. `blinkvm-agent switch --rollback` restores the files it changed.
 
 ```sh
 curl -fsSL https://blinkvm.dev/install.sh | sh
@@ -148,7 +151,7 @@ Measured on one AWS `c8i.4xlarge` host with no network hop, `n=30`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-arch-dark.png">
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-arch-light.png">
-  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which keeps ready clones of a warm golden snapshot (16.3 ms cold restore, 0.85 ms warm resume, p50). Each sandbox is one jailed Firecracker v1.18.0 microVM with a seccomp jail and optional patches, an XFS reflink copy-on-write disk, its own netns, nftables and DNS egress filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
+  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which hands out a ready clone of a warm golden snapshot. Each sandbox is one jailed Firecracker v1.18.0 microVM with a seccomp jail and optional patches, an XFS reflink copy-on-write disk, its own netns, nftables and DNS egress filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
 </picture>
 
 <details>
@@ -244,7 +247,6 @@ odr-hostd restore --golden /srv/golden/default --n 20
 ```sh
 (cd host && go build -o /usr/local/bin/odr-isolation ./cmd/odr-isolation)
 odr-isolation pair --golden /srv/golden/default --vmm /usr/local/bin/firecracker
-odr-isolation audit --pid "$VMM_PID" --jail "$JAIL_DIR"
 ```
 
 `pair` boots two microVMs and checks jails, seccomp, file descriptors, cross-VM network and cleanup. More checks: [`odr-isolation/main.go`](host/cmd/odr-isolation/main.go).
