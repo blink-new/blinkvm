@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux VMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
 
@@ -14,7 +14,7 @@
 
 ## Quickstart
 
-**CI runners:** install the [GitHub App](https://app.blinkvm.dev/signup), then change one line.
+**CI runners:** install the [GitHub App](https://app.blinkvm.dev/signup) on a private repository, add a card, then change one line.
 
 ```yaml
 jobs:
@@ -47,7 +47,7 @@ await sandbox.kill();
 <details>
 <summary><b>Already on E2B? Keep your code</b></summary>
 
-Set two variables. See the [migration guide](https://blinkvm.dev/docs/migrate/e2b/).
+Set two variables (E2B SDK 2.46 or newer; for older SDKs see the [migration guide](https://blinkvm.dev/docs/migrate/e2b/)).
 
 ```sh
 export E2B_DOMAIN=blinkvm.dev
@@ -88,9 +88,9 @@ jobs:
 </details>
 
 <details>
-<summary><b>Switch every job with one command</b></summary>
+<summary><b>Switch eligible jobs with one command</b></summary>
 
-The CLI opens a pull request. `blinkvm-agent switch --rollback` undoes it.
+The CLI rewrites eligible `runs-on` lines and opens a pull request. `blinkvm-agent switch --rollback` restores the files it changed.
 
 ```sh
 curl -fsSL https://blinkvm.dev/install.sh | sh
@@ -122,7 +122,7 @@ Measured p50: 176 ms to resume after a 10-second pause, 10.6 ms to run a command
 | Pay as you go | $0 + usage | 100 sandboxes, 256 CI vCPUs |
 | Team | $49 + usage | 500 sandboxes, 1,024 CI vCPUs |
 
-Runners from $0.002/min. Sandboxes $0.0576/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
+Runners from $0.0016/min. A 2 vCPU, 2 GiB sandbox is $0.0576/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
 
 ## Use from Claude Code and other agents (MCP)
 
@@ -148,7 +148,7 @@ Measured on one AWS `c8i.4xlarge` host with no network hop, `n=30`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-arch-dark.png">
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-arch-light.png">
-  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which hands out a ready clone of a warm golden snapshot in 16.3 ms cold or 0.85 ms warm. Each sandbox is one jailed Firecracker v1.18.0 microVM with 10 patches and a seccomp jail, an XFS reflink copy-on-write disk, its own netns, nftables and DNS egress filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
+  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which keeps ready clones of a warm golden snapshot (16.3 ms cold restore, 0.85 ms warm resume, p50). Each sandbox is one jailed Firecracker v1.18.0 microVM with a seccomp jail and optional patches, an XFS reflink copy-on-write disk, its own netns, nftables and DNS egress filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
 </picture>
 
 <details>
@@ -216,8 +216,10 @@ odr-hostd serve-local --golden /srv/golden/default --work /srv/vms --ready 4 --m
 
 ```sh
 export BLINK_SANDBOX_URL=http://127.0.0.1:8080
-export BLINK_SANDBOX_API_KEY=<key printed by serve-local>
+export BLINK_SANDBOX_API_KEY="key-printed-by-serve-local"
 ```
+
+Use the `default` template: `Sandbox.create()` with no name, then `commands.run(...)`.
 
 - Serve more templates: repeat `--golden name=/path`.
 - Accept remote calls: `--listen 0.0.0.0:8080` with `--api-key`, behind TLS.
@@ -242,7 +244,7 @@ odr-hostd restore --golden /srv/golden/default --n 20
 ```sh
 (cd host && go build -o /usr/local/bin/odr-isolation ./cmd/odr-isolation)
 odr-isolation pair --golden /srv/golden/default --vmm /usr/local/bin/firecracker
-odr-isolation audit --pid <VMM pid> --jail <dir>
+odr-isolation audit --pid "$VMM_PID" --jail "$JAIL_DIR"
 ```
 
 `pair` boots two microVMs and checks jails, seccomp, file descriptors, cross-VM network and cleanup. More checks: [`odr-isolation/main.go`](host/cmd/odr-isolation/main.go).
@@ -264,7 +266,7 @@ Patches live in [`engine/vmm/patches/`](engine/vmm/patches/). [`build.sh`](engin
 | `0006-precreate-vcpus` | Pre-creates the KVM VM and vCPUs before the API responds so restore skips that wait. |
 | `0007-direct-io` | Routes aligned block reads and writes through `O_DIRECT` so host page cache stays bounded. |
 | `0008-clock-advance` | Advances a restored checkpoint's guest clock by the time it spent parked on disk. |
-| `0009-op-runs` | Counts sequential block I/O as one operation per 256 KiB in the rate limiter, matching cloud volumes. |
+| `0009-op-runs` | Counts sequential block I/O as one operation per 256 KiB in the rate limiter. |
 | `0010-pause-freeze-clock` | Pauses a VM with guest clocks frozen so a resumed clone sees no time jump (x86-64). |
 
 </details>
@@ -279,7 +281,7 @@ Patches live in [`engine/vmm/patches/`](engine/vmm/patches/). [`build.sh`](engin
 | Templates | Local XFS golden snapshots | Managed templates |
 | GitHub Actions runners | Not included | `blink` to `blink-16vcpu`, x64 and arm64 |
 | Billing | Your hardware | Per second, no minimum |
-| API | Same `/v1/sandboxes` API | Same `/v1/sandboxes` API |
+| API | Core `/v1/sandboxes` API | Full `/v1/sandboxes` API |
 
 </details>
 
