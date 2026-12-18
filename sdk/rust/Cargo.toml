@@ -1,0 +1,27 @@
+[package]
+name = "blinkvm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "BlinkVM (blinkvm.dev) Rust client: create sandboxes for AI agents, run commands in them, write and read their files, and delete them over the BlinkVM REST API."
+homepage = "https://blinkvm.dev/docs/sdks/rust/"
+documentation = "https://docs.rs/blinkvm"
+repository = "https://github.com/blink-new/blinkvm"
+readme = "README.md"
+authors = ["BlinkVM <support@blinkvm.dev>"]
+keywords = ["blinkvm", "sandbox", "microvm", "ai-agents", "code-execution"]
+categories = ["api-bindings", "virtualization", "web-programming::http-client"]
+include = ["src/**/*.rs", "tests/**/*.rs", "examples/**/*.rs", "README.md", "LICENSE", "Cargo.toml", "Cargo.lock"]
+
+[dependencies]
+getrandom = "0.3"
+httpdate = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+wiremock = "0.6"
