@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "blinkvm"
-version = "1.0.8"
+version = "1.0.9"
 description = "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum. The Python SDK: Sandbox.create, commands, files, terminals, templates, and the blinkvm CLI."
 license = "Apache-2.0"
 requires-python = ">=3.9"

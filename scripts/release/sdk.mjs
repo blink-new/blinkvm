@@ -346,7 +346,7 @@ if (cmd === "stamp" || cmd === "check") {
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join("");
   console.log(`class ${cls} < Formula
-  desc "Isolated sandboxes for AI agents, and CI runners, in your own cloud"
+  desc "CLI for BlinkVM (blinkvm.dev) sandboxes and GitHub Actions runners"
   homepage "${cfg.repository}"
   version "${cfg.version}"
   license "Apache-2.0"

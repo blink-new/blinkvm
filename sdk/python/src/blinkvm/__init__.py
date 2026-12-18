@@ -127,4 +127,4 @@ try:
 
     __version__ = _version("blinkvm")
 except Exception:  # noqa: BLE001 - run from source
-    __version__ = "1.0.8"
+    __version__ = "1.0.9"

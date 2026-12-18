@@ -1339,7 +1339,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
         return reply({
           protocolVersion: (params?.protocolVersion as string) ?? PROTOCOL,
           capabilities: { tools: {} },
-          serverInfo: { name: "sandbox", version: "1.0.8" },
+          serverInfo: { name: "sandbox", version: "1.0.9" },
           instructions:
             "Sandboxes are isolated Linux machines. For a one-off command use run (it creates, runs and deletes). For several steps, create one (or use SANDBOX_ID), run commands with exec, move folders with push/pull and files with read_file/write_file, and delete it when finished.",
         });

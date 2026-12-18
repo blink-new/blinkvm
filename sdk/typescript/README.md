@@ -1,4 +1,4 @@
-# blinkvm: sandboxes for AI agents (TypeScript SDK and CLI)
+# BlinkVM (blinkvm.dev): sandboxes for AI agents, TypeScript SDK and CLI
 
 Isolated Linux microVMs for AI agents. Create one in under a second, run commands and stream their output, read and
 write files, open terminals and preview URLs, pause with memory and resume, snapshot and fork, and build templates in
