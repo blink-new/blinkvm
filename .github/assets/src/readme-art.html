@@ -11,7 +11,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 /* hero */
 #hero{width:840px;display:grid;grid-template-columns:448px 1fr;gap:0}
-#hero .left{padding:30px 0 30px 36px;gap:26px;display:flex;flex-direction:column;justify-content:center}
+#hero .left{padding:32px 0 34px 36px;gap:30px;display:flex;flex-direction:column;justify-content:space-between}
 #hero .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.2px}
 #hero .logo svg{width:30px;height:30px}
 #hero h1{font-size:40px;line-height:1.1;letter-spacing:-1.5px;font-weight:800}
@@ -19,7 +19,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 #hero .sub{font-size:14.5px;color:var(--muted);line-height:1.45;margin-top:10px}
 #hero .tags{display:flex;gap:8px;flex-wrap:wrap}
 #hero .tag{font-size:11.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
-#hero .right{padding:24px 28px 24px 0;display:flex;flex-direction:column;gap:12px;justify-content:center}
+#hero .right{padding:28px 28px 28px 0;display:flex;flex-direction:column;gap:16px;justify-content:center}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card .k{font-size:11.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
 .card .k b{color:var(--brand);letter-spacing:.4px}
@@ -41,7 +41,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 .row .name small{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:2px}
 .bars{display:flex;flex-direction:column;gap:5px}
 .bar{height:14px;border-radius:4px;display:flex;align-items:center}
-.bar span{font-size:14px;font-weight:600;margin-left:calc(100% + 8px);white-space:nowrap}
+.bar span{font-size:13px;font-weight:600;margin-left:calc(100% + 8px);white-space:nowrap}
 .bar.us{background:var(--bar-us)}.bar.them{background:var(--bar-them)}
 .bar.us span{color:var(--ink)}.bar.them span{color:var(--muted)}
 .x{font-size:17px;font-weight:800;color:var(--brand);text-align:right;letter-spacing:-.4px}
@@ -77,7 +77,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 .card pre{font-size:12px}
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;font-size:15px;font-weight:700;letter-spacing:-.1px}
-#btn-start{background:#1a7f37;color:#fff}.dark #btn-start{background:#7dff1a;color:#062405}
+#btn-start{background:#2da100;color:#fff}.dark #btn-start{background:#7dff1a;color:#062405}
 #btn-docs{border:1.5px solid var(--line);color:var(--ink);background:var(--bg)}
 /* ci chart */
 #ci{width:840px;padding:26px 30px 22px}
@@ -86,19 +86,19 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 #ci .legend{display:flex;gap:18px;font-size:12.5px;color:var(--muted);margin:16px 0 6px}
 #ci .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 #ci .foot{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.5}
-#ci .row{grid-template-columns:190px 1fr 110px}
-#ci .x{font-size:20px}
+#ci .row{grid-template-columns:190px 1fr 140px}
+#ci .x{font-size:17px}
 #ci .x small{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:0}
 #ci .name code{font-family:"JetBrains Mono",monospace;font-size:13.5px}
 #hero .right{gap:12px}
-.stat{display:grid;grid-template-columns:138px 1fr;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 18px}
-.stat .n{font-size:36px;font-weight:800;letter-spacing:-1.2px;color:var(--brand)}
+.stat{display:grid;grid-template-columns:106px 1fr;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px}
+.stat .n{font-size:42px;font-weight:800;letter-spacing:-1.2px;color:var(--brand)}
 .stat .l b{display:block;font-size:17px;font-weight:700;letter-spacing:-.2px}
 .stat .l span{display:block;font-size:14px;color:var(--muted);margin-top:3px}
 .stat code{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink)}
 .prow{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:12px;padding:8px 0}
 .pname{font-size:15px;font-weight:700}
-.pbar .bar{height:16px;border-radius:4px}
+.pbar .bar{height:22px;border-radius:5px}
 .pbar .bar span{font-size:15px}
 .psave{font-size:17px;font-weight:800;color:var(--brand);margin-top:8px}
 </style></head>
@@ -109,9 +109,8 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
     <h1>Fast Linux microVMs<br>for <em>CI</em> and <em>AI agents</em>.</h1>
   </div>
   <div class="right">
-    <div class="stat"><div class="n">67%</div><div class="l"><b>less per CI minute</b><span>vs GitHub, same size</span></div></div>
-    <div class="stat"><div class="n">57%</div><div class="l"><b>less per sandbox hour</b><span>vs E2B and Daytona</span></div></div>
-    <div class="stat"><div class="n">176 ms</div><div class="l"><b>sandbox resume</b><span>hosted, p50 after a pause</span></div></div>
+    <div class="stat"><div class="n">67%</div><div class="l"><b>less per CI minute</b><span>vs GitHub-hosted, same size</span></div></div>
+    <div class="stat"><div class="n">57%</div><div class="l"><b>less per sandbox hour</b><span>vs E2B and Daytona list price</span></div></div>
   </div>
 </div>
 
@@ -119,6 +118,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
   <h2>Sandbox price per hour, 2 vCPU / 2 GiB</h2>
   <p class="lede">Billed per second while a sandbox runs. A paused sandbox pays no compute.</p>
   <div id="rows"></div>
+  <p class="foot">BlinkVM rate from blinkvm.dev/pricing. E2B and Daytona list $0.0504 per vCPU-hour plus $0.0162 per GiB-hour, read from their pricing pages on Dec 16, 2026.</p>
 </div>
 
 <div id="arch" class="frame">
@@ -127,8 +127,8 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
   <div class="flow">
     <div class="node">Your agent<small>SDK, CLI, MCP or REST</small></div>
     <div class="arrow"><span>REST<br>/v1/sandboxes</span></div>
-    <div class="node brand">Host daemon<small>odr-hostd keeps ready clones of a warm snapshot</small></div>
-    <div class="arrow"><span>hands out a<br>ready clone</span></div>
+    <div class="node brand">odr-hostd<small>Pool of ready clones of a warm golden snapshot</small></div>
+    <div class="arrow"><span>16.3 ms cold<br>0.85 ms warm</span></div>
     <div class="vm"><div class="t">One microVM per sandbox</div><div class="g">
       <div class="c">Firecracker v1.18.0<small>+ 10 patches, seccomp jail</small></div>
       <div class="c">Copy-on-write disk<small>XFS reflink clone of the rootfs</small></div>
@@ -150,8 +150,8 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 <div id="buttons" style="display:flex;gap:12px;padding:4px"><span id="btn-start" class="btn">Start free &rarr;</span><span id="btn-docs" class="btn">Read the docs</span></div>
 <div id="ci" class="frame">
   <h2>CI runner price, BlinkVM vs GitHub, same size</h2>
-  <p class="lede">Linux x64 list price per minute; each row scaled to GitHub&rsquo;s price. BlinkVM bills per second with boot and teardown free.</p>
-  <div class="legend"><span><i style="background:var(--bar-us)"></i>BlinkVM</span><span><i style="background:var(--bar-them)"></i>GitHub-hosted</span><span style="margin-left:auto;font-weight:700;color:var(--ink)">Saved per 1,000 min</span></div>
+  <p class="lede">Linux x64 list price per minute. BlinkVM bills per second with boot and teardown free.</p>
+  <div class="legend"><span><i style="background:var(--bar-us)"></i>BlinkVM</span><span><i style="background:var(--bar-them)"></i>GitHub-hosted</span></div>
   <div id="cirows"></div>
   <p class="foot">BlinkVM rates from blinkvm.dev/pricing; GitHub list rates for its Linux runner with the same vCPU count, billed per minute and rounded up. Native arm64 runners are 67&ndash;68% less too.</p>
 </div>
@@ -159,7 +159,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 const lines=[["BlinkVM","$0.0576",0.0576,true],["E2B","$0.1332",0.1332,false],["Daytona","$0.1332",0.1332,false]];
 document.getElementById("rows").innerHTML=lines.map(([n,label,v,us])=>`<div class="prow"><div class="pname">${n}</div><div class="pbar"><div class="bar ${us?"us":"them"}" style="width:${(v/0.1332*80).toFixed(1)}%"><span>${label}/hour</span></div></div></div>`).join("")+`<div class="psave">57% less than E2B and Daytona</div>`;
 const ci=[["blink","2 vCPU",0.002,0.006],["blink-4vcpu","4 vCPU",0.004,0.012],["blink-8vcpu","8 vCPU",0.0073,0.022],["blink-16vcpu","16 vCPU",0.014,0.042]];
-document.getElementById("cirows").innerHTML=ci.map(([l,v,us,them])=>{const w=x=>(x/them*78).toFixed(1)+"%";return `<div class="row"><div class="name"><code>${l}</code><small>${v}</small></div><div class="bars"><div class="bar us" style="width:${w(us)}"><span>$${us}/min</span></div><div class="bar them" style="width:${w(them)}"><span>$${them}/min</span></div></div><div class="x">$${((them-us)*1000).toFixed(2).replace(/\.00$/,"")}</div></div>`}).join("");
+document.getElementById("cirows").innerHTML=ci.map(([l,v,us,them])=>{const w=x=>(x/0.042*78).toFixed(1)+"%";return `<div class="row"><div class="name"><code>${l}</code><small>${v}</small></div><div class="bars"><div class="bar us" style="width:${w(us)}"><span>$${us}/min</span></div><div class="bar them" style="width:${w(them)}"><span>$${them}/min</span></div></div><div class="x">$${((them-us)*1000).toFixed(2).replace(/\.00$/,"")}<small>saved per 1,000 min</small></div></div>`}).join("");
 if(location.hash==="#dark")document.body.classList.add("dark");
 </script>
 </body></html>
