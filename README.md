@@ -2,11 +2,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price. 16.3 ms microVM snapshot restore, p50." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
 
-<p align="center"><b>BlinkVM: GitHub Actions runners and E2B-compatible sandboxes, billed per second.</b></p>
+<h1 align="center">CI runners and AI sandboxes on microVMs</h1>
+
+<p align="center">Start with $10 in free credit. Billed per second.</p>
 
 <p align="center">
   <a href="https://app.blinkvm.dev/signup"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-start-dark.png"><img alt="Start free" src=".github/assets/readme-btn-start-light.png" height="44"></picture></a>&nbsp;&nbsp;<a href="https://blinkvm.dev/docs/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-docs-dark.png"><img alt="Read the docs" src=".github/assets/readme-btn-docs-light.png" height="44"></picture></a>
@@ -22,10 +24,31 @@ jobs:
     runs-on: blink  # was: ubuntu-latest
 ```
 
-**Sandboxes:** [get an API key](https://app.blinkvm.dev/signup), set `BLINK_SANDBOX_API_KEY`, then run code.
+<details>
+<summary><b>Starting from scratch? Copy a complete workflow</b></summary>
+
+```yaml
+name: test
+on: [push]
+jobs:
+  test:
+    runs-on: blink
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test
+```
+
+</details>
+
+**Sandboxes:** [get an API key](https://app.blinkvm.dev/signup), then:
+
+```sh
+pip install blinkvm
+export BLINK_SANDBOX_API_KEY=odr_sk_...
+```
 
 ```python
-from blinkvm import Sandbox  # pip install blinkvm
+from blinkvm import Sandbox
 with Sandbox.create("code-interpreter-v1") as sbx:
     print(sbx.run_code("print(6 * 7)").logs.stdout[0])  # 42
 ```
@@ -56,7 +79,7 @@ export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
 
 </details>
 
-## GitHub Actions runners, 67% cheaper
+## Hosted GitHub Actions runners
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
@@ -64,28 +87,12 @@ export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
   <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
 </picture>
 
-Rates from [blinkvm.dev/pricing](https://blinkvm.dev/pricing/). Same-size build times: [CI scorecard](https://blinkvm.dev/benchmarks/).
+Sources: [BlinkVM pricing](https://blinkvm.dev/pricing/) and [GitHub runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing), read Dec 17, 2026.
 
 - **Fresh VM per job.** Ubuntu 26.04, like `ubuntu-latest`. Wiped when the job ends.
 - **Per-second billing.** Boot and teardown are free.
 - **Same workflows.** Steps, secrets and `actions/cache` work unchanged.
 - **x64 and arm64,** 2 to 16 vCPUs. See [every label](https://blinkvm.dev/docs/runners/labels/).
-
-<details>
-<summary><b>A complete workflow</b></summary>
-
-```yaml
-name: test
-on: [push]
-jobs:
-  test:
-    runs-on: blink
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci && npm test
-```
-
-</details>
 
 <details>
 <summary><b>Switch every job with one command</b></summary>
@@ -112,28 +119,28 @@ blinkvm-agent switch --dir . --pr
 - **RL environments:** fork one running sandbox into up to 20 copies.
 - **Pause and resume:** files and processes come back. Paused sandboxes pay no compute.
 
-Measured p50: 176 ms to resume after a 10-second pause, 10.6 ms to run a command ([raw rows and method](https://blinkvm.dev/benchmarks/sandboxes/)).
+Sources: [BlinkVM pricing](https://blinkvm.dev/pricing/), [E2B pricing](https://e2b.dev/pricing) and [Daytona pricing](https://www.daytona.io/pricing), read Dec 16, 2026. Measured BlinkVM p50: 176 ms to resume, 10.6 ms per command ([raw rows](https://blinkvm.dev/benchmarks/sandboxes/)).
 
 ## Pricing
 
-| Plan | Monthly fee | At once |
+| Plan | Monthly fee | Running at once |
 | --- | --- | --- |
 | Free | $0, with $10 credit | 10 sandboxes, 8 CI vCPUs |
 | Pay as you go | $0 + usage | 100 sandboxes, 256 CI vCPUs |
 | Team | $49 + usage | 500 sandboxes, 1,024 CI vCPUs |
 
-Runners from $0.002/min. Sandboxes $0.0576/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
+Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
 
 ## Use from Claude Code and other agents (MCP)
 
-In Claude Code:
+Install the Claude Code plugin:
 
 ```text
 /plugin marketplace add blink-new/blinkvm
 /plugin install blinkvm@blinkvm
 ```
 
-The Claude Code plugin adds sandbox and CI tools. Other agents can use the [MCP servers](sdk/mcp/) or [LangChain and Mastra](integrations/).
+Other agents: [MCP servers](sdk/mcp/), [LangChain and Mastra](integrations/).
 
 ## Self-host the open-source Firecracker engine
 
