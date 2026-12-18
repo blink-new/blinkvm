@@ -23,8 +23,10 @@ export {
   NotFoundError,
   RateLimitError,
   SandboxNotFoundError,
+  SandboxNotRunningError,
   TemplateError,
   TimeoutError,
+  TrialError,
 } from "./errors.js";
 export * from "./index.js";
 export {
@@ -55,6 +57,8 @@ export {
   type FilesystemEvent,
   FilesystemEventType,
   FileType,
+  type ForkInterrupted,
+  type Logs,
   type OutputMessage,
   Ports,
   type ProcessInfo,

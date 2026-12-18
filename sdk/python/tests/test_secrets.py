@@ -21,6 +21,68 @@ def _ndjson(events):
     )
 
 
+def test_mask_error_takes_out_any_key_in_either_form():
+    # A sandbox key in the issuer's shape, its E2B form (e2b_ and the key in hex) and an API key, none registered.
+    key = "odr_sk_acme-team_k7q2mx" + "Ab3_dE5-gH7jK9mN" * 2
+    e2b = "e2b_" + key.encode().hex()
+    api_key = "odr_" + "a2b3c4d5e6" * 4
+    m = SecretMasker()
+    text = f"refused {key}, sent as X-API-Key: {e2b} or {e2b.upper()}; console key {api_key}"
+    assert m.mask_error(text) == f"refused {REDACTED}, sent as X-API-Key: {REDACTED} or {REDACTED}; console key {REDACTED}"
+    err = m.mask_sandbox_error(SandboxError(401, "unauthorized", f"bad key {e2b}"))
+    assert e2b not in err.message and e2b[4:] not in err.message
+    # Output a caller asked for (a token it minted, a command's stdout) is never pattern-scrubbed.
+    assert m.mask(text) == text
+    # Names that hold no secret stay.
+    plain = "set E2B_API_KEY and E2B_DOMAIN; the odr_preview cookie"
+    assert m.mask_error(plain) == plain
+    # A registered secret that holds a key (a credential bundle) is still masked whole: known values go first.
+    bundle = '{"apiKey":"' + key + '","password":"hunter2-bundle-pw"}'
+    assert SecretMasker([bundle]).mask_error(f"config {bundle} failed") == f"config {REDACTED} failed"
+
+
+def test_registered_bundle_holding_a_key_is_masked_whole_in_a_client_error():
+    key = "odr_sk_acme-team_k7q2mx" + "Ab3_dE5-gH7jK9mN" * 2
+    bundle = '{"apiKey":"' + key + '","password":"hunter2-bundle-pw"}'
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST" and req.url.path == "/v1/sandboxes":
+            return httpx.Response(201, json=INFO)
+        return httpx.Response(400, json={"error": {"code": "bad_request", "message": f"rejected {bundle}"}})
+
+    c = SandboxClient("https://c.example", API_KEY, transport=httpx.MockTransport(handler), retries=0,
+                      direct_data_plane="never")
+    c.create(secrets={"BUNDLE": bundle})
+    with pytest.raises(SandboxError) as ei:
+        c.list()
+    text = str(ei.value) + ei.value.message
+    assert REDACTED in text and "hunter2-bundle-pw" not in text and key not in text
+
+
+def test_sandbox_error_carries_no_key_whatever_made_it():
+    key = "odr_sk_acme-team_k7q2mx" + "Ab3_dE5-gH7jK9mN" * 2
+    e2b = "e2b_" + key.encode().hex()
+    # AsyncSecret.get_info's own refusal is built from the name it was given.
+    err = SandboxError(404, key, f"no secret named {e2b}", fix=f"revoke {key}", scope=e2b)
+    for v in (str(err), err.code, err.message, err.fix or "", err.scope or ""):
+        assert key not in v and e2b[4:] not in v.lower()
+    assert err.message == f"no secret named {REDACTED}"
+
+
+def test_high_level_api_error_takes_out_any_key():
+    from blinkvm._sandbox import _api_error
+
+    key = "odr_sk_acme-team_k7q2mx" + "Ab3_dE5-gH7jK9mN" * 2
+    e2b = "e2b_" + key.encode().hex()
+    req = httpx.Request("GET", "https://api.example.com/v1/sandboxes")
+    res = httpx.Response(401, json={"error": {"code": "unauthorized", "message": f"bad key {e2b}", "fix": f"revoke {key}"}},
+                         request=req)
+    err = _api_error(res, res.text)
+    assert "[REDACTED]" in err.message and e2b[4:] not in err.message and key not in (err.fix or "")
+    gateway = httpx.Response(502, text=f"gateway saw {e2b.upper()}", request=req)
+    assert e2b[4:].upper() not in _api_error(gateway, gateway.text).message
+
+
 def test_secret_masker_and_stream_chunk_boundaries():
     m = SecretMasker(["secret-full-value", "secret-full", 'quote"val\\x', "line1\nline2", "ababc"])
     assert m.mask("a secret-full-value b secret-full c") == f"a {REDACTED} b {REDACTED} c"

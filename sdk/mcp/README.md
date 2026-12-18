@@ -1,9 +1,9 @@
-# blinkvm-mcp: BlinkVM sandboxes for any MCP client
+# BlinkVM (blinkvm.dev) MCP server: sandboxes for any MCP client
 
 Gives any MCP client (Claude Code, Claude Desktop, Cursor, agent SDKs) BlinkVM sandboxes, isolated Linux microVMs, as
 25 tools named with the same verbs as the SDKs and the CLI.
 
-Version 1.0. Docs: https://blinkvm.dev/docs/sdks/
+Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Source: https://github.com/blink-new/blinkvm/tree/main/sdk/mcp
 
 ## Quick start
 

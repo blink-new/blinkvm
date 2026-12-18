@@ -21,6 +21,8 @@ type Config struct {
 	URL          string `json:"url,omitempty"`
 	Token        string `json:"token,omitempty"`
 	RunnersToken string `json:"runnersToken,omitempty"`
+	// TeamName is the team the saved key belongs to, from the one-click sign-in (the usage answer has only its id).
+	TeamName string `json:"teamName,omitempty"`
 }
 
 // oldCLINames are the names the CLI was released under before (sdk-v0.1.0 shipped as blink-sandbox). A login saved
@@ -141,9 +143,15 @@ func newClient(g globals) (*Client, error) {
 	if m == nil {
 		m = newSecretMasker()
 	}
+	// After --token and the environment, a key in ./.env.local or ./.env (what `init` writes) comes before the saved
+	// login. The project file gives only the key: the URL resolves as it always has.
+	fileKey := ""
+	if firstNonEmpty(g.token, os.Getenv("BLINK_SANDBOX_API_KEY"), os.Getenv("SANDBOX_API_KEY")) == "" {
+		fileKey, _ = projectKey()
+	}
 	c := &Client{
 		URL:          strings.TrimRight(firstNonEmpty(g.url, os.Getenv("BLINK_SANDBOX_URL"), os.Getenv("SANDBOX_API_URL"), cfg.URL), "/"),
-		Token:        firstNonEmpty(g.token, os.Getenv("BLINK_SANDBOX_API_KEY"), os.Getenv("SANDBOX_API_KEY"), cfg.Token),
+		Token:        firstNonEmpty(g.token, os.Getenv("BLINK_SANDBOX_API_KEY"), os.Getenv("SANDBOX_API_KEY"), fileKey, cfg.Token),
 		RunnersToken: firstNonEmpty(os.Getenv("BLINK_RUNNERS_TOKEN"), os.Getenv("USAGE_TOKEN"), cfg.RunnersToken),
 		HTTP:         &http.Client{Timeout: 0},
 		Verbose:      g.verbose,
@@ -153,7 +161,7 @@ func newClient(g globals) (*Client, error) {
 	m.addCredential(c.RunnersToken)
 	// A key from --token or BLINK_SANDBOX_API_KEY with no URL anywhere is a hosted key: use the hosted API, as the SDKs
 	// do. The older SANDBOX_API_KEY belongs to a self-hosted deployment and still needs its URL.
-	if c.URL == "" && firstNonEmpty(g.token, os.Getenv("BLINK_SANDBOX_API_KEY")) != "" {
+	if c.URL == "" && firstNonEmpty(g.token, os.Getenv("BLINK_SANDBOX_API_KEY"), fileKey) != "" {
 		c.URL = hostedAPIURL
 	}
 	if c.URL == "" {
@@ -165,7 +173,8 @@ func newClient(g globals) (*Client, error) {
 // hostedAPIURL is the hosted API, used when a hosted key comes with no URL and by `login` without --url.
 const hostedAPIURL = "https://api.blinkvm.dev"
 
-var errNoLogin = errors.New("not logged in: no controller URL in flags, BLINK_SANDBOX_URL or the saved login")
+// errNoLogin is a CLI with no key: hosted first (most users), a self-hosted controller's URL only in the fix after it.
+var errNoLogin = errors.New("not logged in: run `" + cliName + " login` (one Approve click in the browser) or set BLINK_SANDBOX_API_KEY")
 
 // do sends one request with retries for transient failures on idempotent methods.
 func (c *Client) do(method, path string, query url.Values, body any, token string) (*http.Response, error) {
@@ -266,7 +275,11 @@ func (c *Client) doCtx(ctx context.Context, method, path string, query url.Value
 }
 
 func (c *Client) json(method, path string, query url.Values, body, out any) error {
-	res, err := c.do(method, path, query, body, "")
+	return c.jsonCtx(context.Background(), method, path, query, body, out)
+}
+
+func (c *Client) jsonCtx(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	res, err := c.doCtx(ctx, method, path, query, body, "")
 	if err != nil {
 		return err
 	}

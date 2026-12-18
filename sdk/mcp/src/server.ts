@@ -38,6 +38,12 @@ import {
 } from "@blinkdotnew/blinkvm/native";
 
 const SECRET_RULE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_-]{0,127}$/;
+/**
+ * Every BlinkVM key wherever text holds one: a sandbox key (`odr_sk_...`), an API key (`odr_...`), a SCIM token
+ * (`scim_...`) and a sandbox key's E2B form (`e2b_` and the key in hex, either letter case). KEY_IN_TEXT in
+ * src/secret-keys.ts. The masker masks only the keys it was given; this takes out any other in an error.
+ */
+const KEY_IN_TEXT_RE = /(?:odr|scim)_[A-Za-z0-9_-]{32,}|[eE]2[bB]_[0-9A-Fa-f]{40,}/g;
 const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const SECRET_ENV_ALLOWLIST_VAR = "SANDBOX_MCP_SECRET_ENV_ALLOWLIST";
 const VALUE_FROM_ENV_REFUSED =
@@ -313,6 +319,9 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
   const allowFork = opts.allowFork === true;
   const sandboxes = new Map<string, Sandbox>();
   const secretMasker = new SecretMasker();
+  /** An error's text with the sandbox's secrets, this server's keys and any other BlinkVM key masked. */
+  const maskErrorText = (text: string): string =>
+    secretMasker.maskError(text).replace(KEY_IN_TEXT_RE, "[REDACTED]");
   const envApiKeys = new Set<string>();
   for (const k of [process.env.BLINK_SANDBOX_API_KEY, process.env.SANDBOX_API_KEY]) {
     if (k) {
@@ -779,7 +788,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
         } catch (err) {
           if (err instanceof SandboxError && err.code === "token_expired") throw err;
           if (secretValues.length > 0) {
-            throw new Error(secretMasker.maskError(formatRedactedError(err, secretValues)));
+            throw new Error(maskErrorText(formatRedactedError(err, secretValues)));
           }
           throw err;
         }
@@ -1199,7 +1208,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
           });
         } catch (err) {
           if (err instanceof SandboxError && err.code === "token_expired") throw err;
-          throw new Error(secretMasker.maskError(formatRedactedError(err, [value])));
+          throw new Error(maskErrorText(formatRedactedError(err, [value])));
         }
       },
     },
@@ -1300,7 +1309,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
       err instanceof SandboxError
         ? `${err.code}: ${err.message}` // the message ends with "Fix: ..." when the API names one
         : String(err instanceof Error ? err.message : err);
-    return secretMasker.maskError(raw);
+    return maskErrorText(raw);
   }
 
   function renderResult(result: ToolResult): string {
@@ -1323,14 +1332,14 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
     if (id === undefined) return; // notifications (initialized, cancelled) need no answer
     const reply = (result: unknown) => send({ jsonrpc: "2.0", id, result });
     const replyError = (code: number, message: string) =>
-      send({ jsonrpc: "2.0", id, error: { code, message: secretMasker.maskError(message) } });
+      send({ jsonrpc: "2.0", id, error: { code, message: maskErrorText(message) } });
 
     switch (method) {
       case "initialize":
         return reply({
           protocolVersion: (params?.protocolVersion as string) ?? PROTOCOL,
           capabilities: { tools: {} },
-          serverInfo: { name: "sandbox", version: "1.0.4" },
+          serverInfo: { name: "sandbox", version: "1.0.9" },
           instructions:
             "Sandboxes are isolated Linux machines. For a one-off command use run (it creates, runs and deletes). For several steps, create one (or use SANDBOX_ID), run commands with exec, move folders with push/pull and files with read_file/write_file, and delete it when finished.",
         });

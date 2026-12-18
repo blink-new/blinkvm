@@ -24,6 +24,10 @@ const (
 var (
 	bearerTokenRe = regexp.MustCompile(`(?i)\b(Bearer\s+)([^\s"'<>]+)`)
 	accessTokenRe = regexp.MustCompile(`([?&]access_token=)([^&\s"'<>]+)`)
+	// keyInTextRe is every BlinkVM key wherever text holds one: a sandbox key (odr_sk_...), an API key (odr_...), a SCIM
+	// token (scim_...) and a sandbox key's E2B form (e2b_ and the key in hex, either letter case). KEY_IN_TEXT in
+	// src/secret-keys.ts.
+	keyInTextRe = regexp.MustCompile(`(?:odr|scim)_[A-Za-z0-9_-]{32,}|[eE]2[bB]_[0-9A-Fa-f]{40,}`)
 )
 
 // secretMasker replaces known secret values with [REDACTED] across outputs, logs and errors.
@@ -183,12 +187,18 @@ func (m *secretMasker) mask(s string) string {
 	return string(out)
 }
 
-// maskError masks sandbox secrets, auth tokens and bearer/access_token credentials in an error or log message.
+// maskError masks sandbox secrets, auth tokens and bearer/access_token credentials in an error or log message, then
+// any BlinkVM key left in either form: known values first, so a registered secret that holds a key (a JSON credential
+// bundle) is still masked whole.
 func (m *secretMasker) maskError(s string) string {
 	if s == "" {
 		return s
 	}
-	out := scrubAuthTokens(s)
+	return scrubKeyForms(m.maskKnown(scrubBearerAndAccess(s)))
+}
+
+// maskKnown masks the registered secrets and credentials in s.
+func (m *secretMasker) maskKnown(out string) string {
 	if m == nil {
 		return out
 	}
@@ -480,9 +490,18 @@ func jsonStringContent(s string, escapeHTML bool) string {
 }
 
 func scrubAuthTokens(s string) string {
+	return scrubKeyForms(scrubBearerAndAccess(s))
+}
+
+// scrubBearerAndAccess masks a bearer token and an access_token query value.
+func scrubBearerAndAccess(s string) string {
 	out := bearerTokenRe.ReplaceAllString(s, "${1}"+secretMask)
-	out = accessTokenRe.ReplaceAllString(out, "${1}"+secretMask)
-	return out
+	return accessTokenRe.ReplaceAllString(out, "${1}"+secretMask)
+}
+
+// scrubKeyForms masks every BlinkVM key in either form (keyInTextRe).
+func scrubKeyForms(s string) string {
+	return keyInTextRe.ReplaceAllLiteralString(s, secretMask)
 }
 
 // redactURL removes userinfo and access_token query values from a URL before logging or printing errors.

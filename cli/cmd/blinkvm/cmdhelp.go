@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -149,6 +150,59 @@ Enable or disable AI-provider requests through the sandbox's host egress proxy l
 
 Show per-sandbox AI-provider token usage recorded by the host egress proxy.`,
 
+	"init": `%[1]s init [--env-file .env.local] [--login [--no-wait]] [--force] [--json]
+
+Gives this project a BlinkVM key in one command and saves it as BLINK_SANDBOX_API_KEY in the env file, which it
+makes sure git ignores (a tracked env file is refused; an unignored one is added to .gitignore). The key is never
+printed. With no account, it creates a free trial and prints the link that keeps the trial's team. With --login, it
+prints a link where you click Approve in your account, waits for it, and saves that key.
+
+  --env-file PATH       where the key goes (default .env.local); created with mode 0600 (a symbolic link is refused)
+  --login               use your account: approve the key in the browser instead of creating a trial
+  --no-wait             with --login: print the link, code and deadline, then exit 0 without waiting; run the
+                        same command without --no-wait to wait on that same sign-in and save the key
+  --force               make a new key even when a working one is already set (in the env file or .env)
+  --json                print one object: ok, mode (trial, login or existing), envFile, team, trial, claimUrl,
+                        approvedBy, expiresAt (with --no-wait: status pending, verificationUri, userCode, expiresAt)
+
+When a key is already set it checks it first. A working key is kept: it prints the team (and a trial's minutes left).
+A key that stopped working (revoked, expired, its trial ended) is replaced without --force: by a new trial, or with
+--login by the key you approve. --login also replaces a working trial key. A key exported in the shell is never
+replaced, --force included: unset BLINK_SANDBOX_API_KEY and run the command again. When BlinkVM cannot be reached to check the key,
+nothing changes and it exits 1. A pending --login sign-in survives Ctrl-C: the same command resumes it with the same
+link while the link works.
+
+Examples:
+  npx -y @blinkdotnew/blinkvm init
+  %[1]s init --login
+  %[1]s init --login --no-wait`,
+
+	"claim": `%[1]s claim [--env-file .env.local] [--json]
+
+Prints the link that keeps this project's free trial's team: open it, sign in, click Claim and add a card. Anyone with
+the link can claim the team, so keep it private. Each link replaces the earlier ones. The key comes from --token,
+BLINK_SANDBOX_API_KEY, the env file, .env, then the saved login. For a trial already claimed it says whether this key
+still works.`,
+
+	"login": `%[1]s login [--url URL] [--no-wait | --with-token | --token T] [--runners-token T] [--json]
+
+Signs in the BlinkVM CLI: saves a key to its config (~/.config/%[1]s/config.json, mode 0600). By default it prints a
+link where you click Approve in your account, waits, and saves the key it gets. A member's key expires after 90
+days; it says when.
+
+  --no-wait             print the link, code and deadline, then exit 0 without waiting; run '%[1]s login' again to
+                        wait on that same sign-in and save the key
+  --with-token          read a team API key from stdin (a pasted or piped key) instead of the browser
+  --token T             use this key (it shows in shell history; prefer --with-token)
+  --runners-token T     the deployment's usage token for '%[1]s runners usage'
+  --url URL             a self-hosted controller (default https://api.blinkvm.dev)
+  --json                print one object: ok, mode, apiUrl, team, approvedBy, expiresAt`,
+
+	"whoami": `%[1]s whoami [--json]
+
+Prints the key's team and API, and this month's spend. For a free trial it prints the trial's sandbox-minutes used,
+held by running sandboxes and left, when it ends, and '%[1]s claim' instead of the spend.`,
+
 	"token": `%[1]s token create | rotate | self | list | revoke     (alias: tokens)
 
 Manages scoped, expiring child tokens minted from a team token.
@@ -172,26 +226,152 @@ Examples:
   %[1]s token self
   %[1]s token list
   %[1]s token revoke kid_123`,
+
+	"ls": `%[1]s ls [--label K=V] [--status S] [--json]     (alias: list)
+
+Lists the team's sandboxes: id, status, size, image and when each was created. Prints JSON when stdout is not a
+terminal.
+
+  --label K=V           only sandboxes with this label (repeatable)
+  --status S            only sandboxes in this status, such as running or paused`,
+
+	"get": `%[1]s get [id] [--json]
+
+Prints one sandbox as JSON: its status, size, image, labels, network policy and expiresAt.`,
+
+	"pause": `%[1]s pause [id]
+
+Pauses a running sandbox. '%[1]s resume' starts it again where it was.`,
+
+	"resume": `%[1]s resume [id]
+
+Starts a paused sandbox again where it stopped.`,
+
+	"fork": `%[1]s fork [id] [--copy-secrets]
+
+Makes a new sandbox from a running one and prints the new id; later commands in this terminal can leave it out.
+
+  --copy-secrets        give the fork the sandbox's secrets too (left out by default)`,
+
+	"network": `%[1]s network [id] open|none|open+vpc|allow:host,*.domain
+
+Changes a running sandbox's network policy: open (the default), none, open+vpc, or allow: followed by the only
+hosts and *.domains it may reach.`,
+
+	"logs": `%[1]s logs [id] [--process PID] [--json]
+
+Prints a sandbox's lifecycle events. With --process, prints the output of a process started by
+'%[1]s exec --detach' (the last 8 MB) and follows it while it runs.
+
+  --process PID         the pid 'exec --detach' printed`,
+
+	"snapshots": `%[1]s snapshots ls | rm NAME
+
+Lists the team's snapshots (name, size, bytes, the sandbox each came from, when it was made), or removes one. Save
+one with '%[1]s snapshot [id] NAME'.`,
+
+	"templates": `%[1]s templates build <name> (-f Dockerfile | --context DIR [-f path/in/context]) [--no-wait]
+%[1]s templates ls | rm <name> | logs <name>     (alias: template)
+
+Builds a template from a Dockerfile so sandboxes start from it with '--template <name>'.
+
+  -f PATH               the Dockerfile (with --context: its path inside DIR, default Dockerfile)
+  --context DIR         upload DIR as the build context
+  --no-wait             return once the build starts instead of when it finishes`,
+
+	"models": `%[1]s models upload <name> <file>... | ls | rm <name>     (alias: model)
+
+Uploads model files once for the team. 'create --model NAME' mounts them read-only at /models/NAME.`,
+
+	"cp": `%[1]s cp <src> <dst>
+
+Copies one file or folder into or out of a sandbox. One side is <id>:<path>, for example:
+  %[1]s cp ./data.csv sbx_abc:/work/data.csv
+  %[1]s cp sbx_abc:/work/out ./out`,
+
+	"sizes": `%[1]s sizes [--json]
+
+Lists the machine sizes: vCPUs, memory, architecture and the price per hour. The default size is marked.`,
+
+	"usage": `%[1]s usage [--month YYYY-MM]
+
+Prints the team's usage and spend for a month as JSON (default: this month).`,
+
+	"runners": `%[1]s runners status [--deep] | usage [--month YYYY-MM]
+
+Blink Runners (CI) on a self-hosted deployment. status checks the controller (--deep runs its deeper checks);
+usage prints a month's CI usage and needs the deployment's usage token ('%[1]s login --runners-token T' or
+BLINK_RUNNERS_TOKEN).`,
+
+	"logout": `%[1]s logout
+
+Removes the saved key and runners token from the CLI's config. Keys in the environment or an env file stay.`,
+
+	"version": `%[1]s version [--json]
+
+Prints the CLI's version.`,
+
+	"help": `%[1]s help [command]
+
+Prints the list of commands, or one command's flags, defaults and examples. '%[1]s <command> --help' does the same.`,
+}
+
+// helpAliases maps an alias to the command whose page it shares.
+var helpAliases = map[string]string{"new": "create", "rm": "delete", "ports": "preview", "secret-rules": "secret-rule",
+	"tokens": "token", "list": "ls", "template": "templates", "model": "models"}
+
+// commandHelpText is one command's help page; it reports false for a command without one.
+func commandHelpText(cmd string) (string, bool) {
+	if a, ok := helpAliases[cmd]; ok {
+		cmd = a
+	}
+	h, ok := commandHelp[cmd]
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(fmt.Sprintf(h, cliName)), true
 }
 
 // printCommandHelp prints help for one command; it reports false for a command without its own page.
 func printCommandHelp(cmd string) bool {
-	switch cmd {
-	case "new":
-		cmd = "create"
-	case "rm":
-		cmd = "delete"
-	case "ports":
-		cmd = "preview"
-	case "secret-rules":
-		cmd = "secret-rule"
-	case "tokens":
-		cmd = "token"
+	h, ok := commandHelpText(cmd)
+	if ok {
+		fmt.Println(h)
 	}
-	h, ok := commandHelp[cmd]
+	return ok
+}
+
+// isHelpFlag is true for the spellings of a help request: -h, -help and --help.
+func isHelpFlag(a string) bool { return a == "-h" || a == "-help" || a == "--help" }
+
+// helpRequest answers `help`, `--help`, `-h`, `help <command>` and `<command> --help` (or -h) right after the
+// command: it writes the page to w and reports true. A help flag later among a command's flags reaches its flag parser,
+// which tells a flag from a flag's value (`--value -h`), and answers errHelpRequested there (main prints the page). A
+// help request for a command that does not exist is a usage error.
+func helpRequest(args []string, w io.Writer) (bool, error) {
+	if len(args) == 0 || (len(args) == 1 && (args[0] == "help" || isHelpFlag(args[0]))) {
+		fmt.Fprint(w, usage)
+		return true, nil
+	}
+	if len(args) < 2 {
+		return false, nil
+	}
+	cmd := ""
+	switch {
+	case (args[0] == "help" || isHelpFlag(args[0])) && isHelpFlag(args[1]):
+		cmd = "help"
+	case args[0] == "help" || isHelpFlag(args[0]):
+		cmd = args[1]
+	case isHelpFlag(args[1]):
+		cmd = args[0]
+	}
+	if cmd == "" {
+		return false, nil
+	}
+	h, ok := commandHelpText(cmd)
 	if !ok {
-		return false
+		return false, unknownCommand(cmd)
 	}
-	fmt.Println(strings.TrimSpace(fmt.Sprintf(h, cliName)))
-	return true
+	fmt.Fprintln(w, h)
+	return true, nil
 }

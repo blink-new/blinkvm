@@ -51,11 +51,15 @@ from ._errors import (
     InvalidArgumentException,
     NotEnoughSpaceException,
     NotFoundException,
+    PaymentRequiredException,
     RateLimitException,
     SandboxException,
     SandboxNotFoundException,
+    SandboxNotRunningException,
     TemplateException,
     TimeoutException,
+    TrialError,
+    TrialException,
 )
 from ._sandbox import (
     ALL_TRAFFIC,
@@ -109,12 +113,13 @@ __all__ = [
     "CommandExitException", "CommandHandle", "CommandResult", "CreateSecretRuleInput", "CreatedToken", "EntryInfo",
     "ExecEvent", "ExecResult", "Execution", "ExecutionError", "FileEntry", "FileNotFoundException", "FileType",
     "FileUploadException", "FilesystemEvent", "FilesystemEventType", "InvalidArgumentException", "LogEntry",
-    "NativeSandbox", "NativeSandboxInfo", "NotEnoughSpaceException", "NotFoundException", "OutputMessage", "Process",
+    "NativeSandbox", "NativeSandboxInfo", "NotEnoughSpaceException", "NotFoundException", "OutputMessage", "PaymentRequiredException", "Process",
     "ProcessInfo", "PtyHandle", "PtySize", "RateLimitException", "ConcurrencyLimitException", "ReadyCmd", "Result", "RunResult", "RunTimings",
     "RunUsage", "Sandbox", "SandboxClient", "SandboxError", "SandboxException", "SandboxInfo", "SandboxLifecycle",
-    "SandboxMetrics", "SandboxNotFoundException", "SandboxQuery", "SandboxState", "Secret", "SecretInfo",
+    "SandboxMetrics", "SandboxNotFoundException", "SandboxNotRunningException", "SandboxQuery", "SandboxState",
+    "Secret", "SecretInfo",
     "SecretMasker", "SecretRule", "SecretRuleInput", "SnapshotInfo", "StreamMasker", "Template", "TemplateException",
-    "TimeoutException", "TokenInfo", "TokenSandboxes", "TokenScope", "WatchHandle", "WriteEntry", "WriteInfo",
+    "TimeoutException", "TrialError", "TrialException", "TokenInfo", "TokenSandboxes", "TokenScope", "WatchHandle", "WriteEntry", "WriteInfo",
     "default_build_logger", "wait_for_file", "wait_for_port", "wait_for_process", "wait_for_timeout", "wait_for_url",
 ]
 try:
@@ -122,4 +127,4 @@ try:
 
     __version__ = _version("blinkvm")
 except Exception:  # noqa: BLE001 - run from source
-    __version__ = "1.0.4"
+    __version__ = "1.0.9"

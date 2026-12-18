@@ -1,27 +1,24 @@
 """A call that names no user acts as the sandbox's default user, as BlinkVM's E2B-compatible API and E2B take it (the
 template's final user, else ``user``), never the native API's root; an explicit user always wins. The SDK reads
-/etc/e2b/user and /etc/passwd through the files API and follows the controller's PROBE rule for rule
-(test/sdk-default-user.test.ts runs PROBE in sh over test/fixtures/default-user-cases.json, which this file reads too)."""
+/etc/e2b/user and /etc/passwd through the files API."""
 
 import asyncio
 import json
-import os
 import sys
 import types
 
 import httpx
 import pytest
 
-from blinkvm import AsyncSandbox, SandboxError, SandboxNotFoundException
+from blinkvm import AsyncSandbox, InvalidArgumentException, SandboxError, SandboxNotFoundException
 from blinkvm import _sandbox as A
 
 INFO = {"id": "sbx_abc", "status": "running", "image": "template:tpl", "labels": {}, "backend": "microvm"}
 PASSWD = "root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000::/home/user:/bin/bash\napp:x:1001:1001::/srv/app:/bin/sh\n"
-CASES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "test", "fixtures", "default-user-cases.json")
 
 
 def fake(monkeypatch, files, ensure=(0,), made=None, start_hook="ready", backend="microvm", deny_as_user=False,
-         script=0):
+         script=0, stat=None, mkdir_as_root=None):
     """An API whose file reads answer ``files`` by path (a str is the file; an int is an error status; a tuple is
     (status, code, message); no entry: 404) and whose account script exits ``ensure``, one code per run (the last
     repeats); ``made`` is the passwd the image has once a run exits 0 or 9 (another call made it). Every request is
@@ -61,11 +58,16 @@ def fake(monkeypatch, files, ensure=(0,), made=None, start_hook="ready", backend
                 return httpx.Response(got[0], json={"error": {"code": got[1], "message": got[2]}})
             return httpx.Response(200, content=got.encode())
         if req.url.path.endswith("/files/stat"):
+            kind = stat(req.url.params.get("path")) if stat else None
+            if kind:
+                return httpx.Response(200, json={"name": "f", "path": req.url.params.get("path"), "type": kind, "size": 0})
             return httpx.Response(404, json={"error": {"code": "not_found", "message": "no file"}})
         denied = {"error": {"code": "permission_denied", "message": "Permission denied (os error 13)"}}
         if req.url.path.endswith("/files/mkdir"):
             if deny_as_user and body.get("user"):
                 return httpx.Response(403, json=denied)
+            if mkdir_as_root and not body.get("user"):
+                return mkdir_as_root()
             return httpx.Response(200, json={"path": body.get("path"), "created": True})
         if req.url.path.endswith("/files") and req.method == "PUT":
             if deny_as_user and req.url.params.get("user"):
@@ -89,13 +91,23 @@ async def make(template=None, secrets=None):
     return await AsyncSandbox.create(template, api_key="odr_x", api_url="https://api.example.test", secrets=secrets)
 
 
-def test_follows_the_controllers_probe_for_every_case():
-    with open(CASES) as f:
-        table = json.load(f)
-    for c in table["cases"]:
-        account = A._probe_account_of(c["marker"], table["passwd"])
-        assert (c["name"], account) == (c["name"], c["account"])
-        assert (c["name"], A._probed_user(account)) == (c["name"], c["want"])
+@pytest.mark.parametrize("marker,account,want", [
+    (None, "\n", "user"),
+    ("", "\n", "user"),
+    ("missing", "\n", "user"),
+    (" app", "\n", "user"),
+    ("app\nroot", "app\n/srv/app", "app"),
+    ("001001", "app\n/srv/app", "app"),
+    ("000", "root\n/root", "root"),
+    ("1000", "user\n/home/user", "user"),
+    ("1002", "service\nrelative", "user"),
+    ("1003", "bad name\n/home/bad", "user"),
+    ("1004", "nohome\n", "user"),
+])
+def test_default_user_probe(marker, account, want):
+    passwd = PASSWD + "service:x:1002:1002::relative:/bin/sh\nbad name:x:1003:1003::/home/bad:/bin/sh\nnohome:x:1004\n"
+    assert A._probe_account_of(marker, passwd) == account
+    assert A._probed_user(account) == want
 
 
 def test_a_command_that_names_no_user_runs_as_the_templates_user_read_once(monkeypatch):
@@ -394,3 +406,40 @@ def test_an_ended_sandbox_is_gone_with_no_attempt_to_make_a_user(monkeypatch):
         assert e.value.code == "sandbox_gone"
     asyncio.run(go())
     assert execs() == []
+
+
+def test_mkdir_where_the_user_may_not_look_and_root_finds_a_file_is_not_directory(monkeypatch):
+    """As TypeScript's: root's MKDIRS failing on a file in the way, or root's own mkdir meeting one, is not_directory."""
+    looks = []
+
+    def stat(path):
+        looks.append(path)
+        return "file" if path == "/root/f" and len(looks) > 1 else None
+    fake(monkeypatch, {"/etc/passwd": PASSWD}, deny_as_user=True, script=13, stat=stat)
+
+    async def go():
+        sbx = await make()
+        with pytest.raises(InvalidArgumentException) as e:
+            await sbx.files.mkdir("/root/f")
+        assert e.value.code == "not_directory"
+        # Anything else root could not make is the user's permission_denied, as before.
+        with pytest.raises(SandboxError) as e:
+            await sbx.files.mkdir("/root/g")
+        assert e.value.code == "permission_denied"
+    asyncio.run(go())
+
+    fake(monkeypatch, {"/etc/passwd": PASSWD}, deny_as_user=True, mkdir_as_root=lambda: httpx.Response(
+        409, json={"error": {"code": "already_exists", "message": "File exists (os error 17)"}}))
+    real = A.AsyncCommands._run
+
+    async def no_exec(self, cmd, *a, **kw):
+        if isinstance(cmd, list) and str(cmd[2]).startswith(A._FS_PRELUDE):
+            raise SandboxError(403, "scope_required", "token lacks exec scope")
+        return await real(self, cmd, *a, **kw)
+    monkeypatch.setattr(A.AsyncCommands, "_run", no_exec)
+
+    async def go2():
+        with pytest.raises(InvalidArgumentException) as e:
+            await (await make()).files.mkdir("/root/h")
+        assert e.value.code == "not_directory"
+    asyncio.run(go2())

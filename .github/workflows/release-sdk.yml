@@ -1,0 +1,320 @@
+name: Release SDKs and CLI
+
+# Bump sdk/release.json and run node scripts/release/sdk.mjs stamp before tagging.
+on:
+  push:
+    tags: ["sdk-v[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    paths:
+      - "sdk/**"
+      - "cli/**"
+      - "scripts/release/**"
+      - ".github/workflows/release-sdk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+# Stays on GitHub-hosted runners on purpose: npm publishes with --provenance and trusted publishing, which accept only
+# GitHub-hosted runners, and release jobs keep no caches or shared machines.
+jobs:
+  build:
+    name: Build the CLI and the packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Check the package manifests
+        run: node scripts/release/sdk.mjs check
+      - name: Check the release tag
+        if: github.event_name == 'push'
+        run: |
+          want="sdk-v$(jq -r .version sdk/release.json)"
+          test "${GITHUB_REF_NAME}" = "$want" || { echo "tag ${GITHUB_REF_NAME} but sdk/release.json says $want"; exit 1; }
+      - name: CLI binaries, archives and checksums
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version sdk/release.json)"
+          bin="$(jq -r .binary sdk/release.json)"
+          mkdir -p out/bin out/release
+          cd cli
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"; arch="${target#*/}"; ext=""
+            [ "$os" = windows ] && ext=.exe
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${version}" \
+              -o "../out/bin/${bin}-${os}-${arch}${ext}" "./cmd/${bin}"
+            stage="$(mktemp -d)"
+            cp "../out/bin/${bin}-${os}-${arch}${ext}" "${stage}/${bin}${ext}"
+            cp LICENSE "${stage}/"
+            if [ "$os" = windows ]; then
+              (cd "$stage" && zip -q "../${bin}-${version}-${os}-${arch}.zip" ./*) && mv "${stage}/../${bin}-${version}-${os}-${arch}.zip" ../out/release/
+            else
+              tar -C "$stage" -czf "../out/release/${bin}-${version}-${os}-${arch}.tar.gz" .
+            fi
+          done
+          cd ../out/release
+          sha256sum *.tar.gz *.zip > checksums.txt
+          sha256sum --check checksums.txt
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/sdk-v${version}"
+          node ../../scripts/release/sdk.mjs homebrew checksums.txt "$base" > "${bin}.rb"
+      - name: npm packages
+        run: |
+          set -euo pipefail
+          # The SDK version required by the MCP server is being built here and may not exist on npm yet.
+          (cd sdk/typescript && npm install --no-save --ignore-scripts --omit=optional && npm run build)
+          (cd sdk/mcp && npm install --no-save --ignore-scripts --omit=optional ../typescript && npm run build && chmod +x dist/server.js)
+          node scripts/release/sdk.mjs npm-platform out/bin out/npm
+          mkdir -p out/tgz
+          for dir in sdk/typescript sdk/mcp out/npm/*; do (cd "$dir" && npm pack --pack-destination "${GITHUB_WORKSPACE}/out/tgz" >/dev/null); done
+          packages=(out/tgz/*.tgz)
+          test "${#packages[@]}" -eq 8
+          for f in "${packages[@]}"; do
+            tar -xzOf "$f" package/package.json | jq -e --arg url "git+https://github.com/${GITHUB_REPOSITORY}.git" '.repository.url == $url'
+          done
+      - name: Python sdist and wheels (one per platform, with its CLI binary)
+        run: |
+          set -euo pipefail
+          pip install -q build==1.2.2 wheel==0.45.1
+          bin="$(jq -r .binary sdk/release.json)"
+          mod="src/$(jq -r '.pypi | gsub("[-.]"; "_")' sdk/release.json)"
+          cd sdk/python
+          python -m build --sdist --outdir ../../out/py .
+          for pair in darwin-arm64:macosx_11_0_arm64 darwin-amd64:macosx_10_12_x86_64 \
+                      linux-amd64:manylinux_2_17_x86_64.musllinux_1_1_x86_64 linux-arm64:manylinux_2_17_aarch64.musllinux_1_1_aarch64 \
+                      windows-amd64:win_amd64 windows-arm64:win_arm64; do
+            target="${pair%%:*}"; tag="${pair#*:}"; ext=""
+            case "$target" in windows-*) ext=.exe ;; esac
+            rm -rf "${mod:?}/bin" build && mkdir -p "${mod:?}/bin"
+            cp "../../out/bin/${bin}-${target}${ext}" "$mod/bin/${bin}${ext}"
+            chmod +x "$mod/bin/${bin}${ext}"
+            python -m build --wheel --outdir "../../out/py-${target}" .
+            python -m wheel tags --remove --python-tag py3 --abi-tag none --platform-tag "$tag" "../../out/py-${target}"/*.whl
+            mv "../../out/py-${target}"/*.whl ../../out/py/
+          done
+          rm -rf "${mod:?}/bin"
+          ls ../../out/py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v')
+        with:
+          name: release
+          path: out/
+          retention-days: 30
+
+  github-release:
+    name: GitHub Release with the CLI binaries
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Write release notes
+        run: node scripts/release/sdk-notes.mjs > "${RUNNER_TEMP}/notes.md"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "SDKs and CLI ${GITHUB_REF_NAME#sdk-v}" \
+            --notes-file "${RUNNER_TEMP}/notes.md" \
+            out/release/*
+
+  npm:
+    name: Publish to npm
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v') && vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: out
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing (OIDC, no token) needs npm 11.5.1 or later; moving a dist-tag through it needs 11.21.0.
+      # setup-node writes an .npmrc whose token is a placeholder (NODE_AUTH_TOKEN=XXXXX-...); each npm step below sets it
+      # empty, so npm uses trusted publishing and an OIDC failure reports itself, not a 401 on the placeholder.
+      - name: npm with trusted publishing
+        run: npm install -g npm@11.21.3 && npm --version
+      # npm lists a new version, and moves `latest` to it, minutes before it serves the tarball: after sdk-v1.0.1,
+      # fresh installs of the SDK failed with 404 for about 5 minutes. So every version goes out under `next`, each
+      # group waits until npm serves its tarballs before the group that depends on it goes out, and `latest` moves
+      # only after a clean install works (the last two steps).
+      - name: Platform packages first, then the SDK (its optional dependencies), then the MCP server, under `next`
+        env:
+          NODE_AUTH_TOKEN: ""
+        run: |
+          set -euo pipefail
+          flags=(--access public --tag next --provenance)
+          for f in out/tgz/*.tgz; do
+            if tar -xzOf "$f" package/package.json | jq -e '.private == true' >/dev/null; then
+              echo "refusing to publish $f: its package.json is private"; exit 1
+            fi
+          done
+          spec() { tar -xzOf "$1" package/package.json | jq -r '.name + "@" + .version'; }
+          # A rerun after a partial publish skips the versions already on npm (npm refuses to publish one twice).
+          publish() {
+            local s
+            s="$(spec "$1")"
+            if [ "$(npm view "$s" version 2>/dev/null)" = "${s##*@}" ]; then
+              echo "$s is already on npm"
+            else
+              npm publish "$1" "${flags[@]}"
+            fi
+          }
+          # Waits until npm serves each version's whole tarball, for up to 20 minutes each: curl must succeed with a final
+          # HTTP 200 after any redirect, within the time limits, and the bytes must match the version's shasum on npm (a
+          # version kept from an earlier release, such as an older `cliVersion`, was built then, not by this run).
+          served() {
+            local f s dist url sum code got i
+            got="$(mktemp)"
+            for f in "$@"; do
+              s="$(spec "$f")"
+              for i in $(seq 1 120); do
+                dist="$(timeout 120 npm view "$s" dist --json 2>/dev/null || true)"
+                url="$(jq -r '.tarball // empty' <<<"$dist" 2>/dev/null || true)"
+                sum="$(jq -r '.shasum // empty' <<<"$dist" 2>/dev/null || true)"
+                if [ -n "$url" ] && [ -n "$sum" ] &&
+                  code="$(curl -fsSL --connect-timeout 10 --max-time 120 -o "$got" -w '%{http_code}' "$url")" &&
+                  [ "$code" = 200 ] && [ "$(sha1sum "$got" | cut -d' ' -f1)" = "$sum" ]; then
+                  echo "$s is served"
+                  break
+                fi
+                if [ "$i" = 120 ]; then echo "::error::npm did not serve $s within 20 minutes"; return 1; fi
+                sleep 10
+              done
+            done
+          }
+          cli=(out/tgz/*-cli-*.tgz)
+          mcp=(out/tgz/*-mcp-*.tgz)
+          sdk=()
+          for f in out/tgz/*.tgz; do
+            case "$f" in *-cli-*|*-mcp-*) ;; *) sdk+=("$f") ;; esac
+          done
+          for f in "${cli[@]}"; do publish "$f"; done
+          served "${cli[@]}"
+          for f in "${sdk[@]}"; do publish "$f"; done
+          served "${sdk[@]}"
+          for f in "${mcp[@]}"; do publish "$f"; done
+          served "${mcp[@]}"
+      - name: A clean install of the SDK and the MCP server works, and the CLI runs
+        env:
+          NODE_AUTH_TOKEN: ""
+        run: |
+          set -euo pipefail
+          manifest() { tar -xzOf "$1" package/package.json; }
+          for f in out/tgz/*.tgz; do
+            case "$f" in *-cli-*) ;; *-mcp-*) mcp="$f" ;; *) sdk="$f" ;; esac
+          done
+          bin="$(manifest "$sdk" | jq -r '.bin | keys[0]')"
+          cli="$(manifest "$sdk" | jq -r '[.optionalDependencies[]] | unique | if length == 1 then .[0] else error("the CLI packages have different versions") end')"
+          specs=("$(manifest "$sdk" | jq -r '.name + "@" + .version')" "$(manifest "$mcp" | jq -r '.name + "@" + .version')")
+          # The registry's cached package documents can lag the tarballs, and npm drops an optional dependency it
+          # cannot fetch without failing, so the whole install and the version check are retried, for up to 10 min.
+          for i in $(seq 1 20); do
+            dir="$(mktemp -d)"
+            got=""
+            if (cd "$dir" && npm init -y >/dev/null && npm install --no-audit --no-fund "${specs[@]}") &&
+              got="$(cd "$dir" && npx --no-install "$bin" --version)" && [ "$got" = "$cli" ]; then
+              echo "${specs[*]} installed; $bin --version printed $got"
+              break
+            fi
+            if [ "$i" = 20 ]; then echo "::error::${specs[*]}: $bin --version printed '$got', expected $cli"; exit 1; fi
+            sleep 30
+          done
+      # Needs "Allow npm dist-tag" on each package's trusted publisher (npmjs.com, package settings). Without it this
+      # step fails, `latest` stays where it was and installs keep working; tick it and rerun the job, which skips what
+      # npm already has. `latest` never moves to a prerelease or back to an older version (a rerun of an old release,
+      # or CLI packages kept at an older `cliVersion`): each package's current `latest` is read fresh from the
+      # registry's dist-tags endpoint (not cached) just before the move, and a failed read stops the step.
+      - name: Move latest to the new versions, platform packages first
+        env:
+          NODE_AUTH_TOKEN: ""
+        run: |
+          set -euo pipefail
+          # Exits 0 when release version $1 is newer than $2 (x.y.z; prereleases never get here).
+          newer() {
+            node -e 'const [a, b] = process.argv.slice(1).map((v) => v.split("-")[0].split(".").map(Number));
+              const i = a.findIndex((n, k) => n !== b[k]); process.exit(i >= 0 && a[i] > b[i] ? 0 : 1);' "$1" "$2"
+          }
+          latest_of() {
+            curl -fsSL --connect-timeout 10 --max-time 60 "https://registry.npmjs.org/-/package/$1/dist-tags" |
+              jq -er '.latest'
+          }
+          order=(out/tgz/*-cli-*.tgz)
+          for f in out/tgz/*.tgz; do
+            case "$f" in *-cli-*|*-mcp-*) ;; *) order+=("$f") ;; esac
+          done
+          order+=(out/tgz/*-mcp-*.tgz)
+          for f in "${order[@]}"; do
+            spec="$(tar -xzOf "$f" package/package.json | jq -r '.name + "@" + .version')"
+            name="${spec%@*}"
+            version="${spec##*@}"
+            case "$version" in *-*) echo "$spec is a prerelease: it stays on next"; continue ;; esac
+            if ! current="$(latest_of "$name")"; then
+              echo "::error::could not read the latest tag of $name, so it was not moved"
+              exit 1
+            fi
+            if [ "$current" = "$version" ]; then echo "$spec is already latest"; continue; fi
+            if ! newer "$version" "$current"; then
+              echo "$spec is older than latest ($current): latest stays"
+              continue
+            fi
+            npm dist-tag add "$spec" latest
+          done
+
+  pypi:
+    name: Publish to PyPI
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v') && vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: out
+      - name: Only blinkvm files
+        run: |
+          set -euo pipefail
+          for f in out/py/*; do
+            case "$(basename "$f")" in blinkvm-[0-9]*.whl|blinkvm-[0-9]*.tar.gz) ;; *) echo "refusing to publish $f"; exit 1 ;; esac
+          done
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3: twine 7 and packaging 26.2 read wheel metadata 2.5 (hatchling), which v1.12.4 refused
+        with:
+          packages-dir: out/py

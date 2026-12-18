@@ -30,6 +30,18 @@ var cliFixes = map[string]string{
 	"conflict":       "check its state with `" + cliName + " get <id>`; resume a paused sandbox with `" + cliName + " resume <id>`",
 	"capacity":       "retry in a minute, or pass --size with another size (`" + cliName + " sizes`)",
 	"rate_limited":   "wait and retry, or delete idle sandboxes (`" + cliName + " ls --status running`)",
+
+	// Free trials (`init`, `claim`) and what a trial key is refused.
+	"trial_compute_exhausted":   "run `" + cliName + " claim` and open the link (sign in, add a card) to keep this team and lift the limits",
+	"trial_expired":             "run `" + cliName + " init` in the project for a new trial (it replaces the ended trial's key), or `" + cliName + " init --login` to use your account",
+	"trial_claimed":             "run `" + cliName + " claim` to see whether this key still works, or `" + cliName + " init --login` in the project for a key to the claimed team",
+	"trial_feature_unavailable": "a trial runs small sandboxes that reach package registries only; run `" + cliName + " claim` and open the link to lift the limits",
+	"trial_capacity":            "retry in a few minutes, or run `" + cliName + " claim` and open the link to use a full team",
+	"trial_limit":               "run `" + cliName + " init --login` to use your account instead, or `" + cliName + " claim` in the project that has the trial",
+	"trials_daily_limit":        "run `" + cliName + " init --login` to use your account instead",
+	"trials_paused":             "run `" + cliName + " init --login` to use your account instead",
+	"signup_closed":             "run `" + cliName + " init --login` to sign in to an existing account",
+	"not_a_trial_key":           "this key belongs to a full team already; `" + cliName + " whoami` shows which",
 }
 
 // describe turns an error into the code, message and fix the CLI prints.
@@ -63,7 +75,7 @@ func describe(err error) (code, message, fix string) {
 	case errors.Is(err, errNoLogin):
 		code = "not_logged_in"
 		if fix == "" {
-			fix = "run: " + cliName + " login (add --url <controller> for a self-hosted one)"
+			fix = noLoginFix
 		}
 	case errors.As(err, &u):
 		code = "usage"
@@ -72,6 +84,10 @@ func describe(err error) (code, message, fix string) {
 	}
 	return code, message, fix
 }
+
+// noLoginFix is the fix for errNoLogin: the hosted sign-in, a key from the console, then a self-hosted controller.
+var noLoginFix = "run `" + cliName + " login`, or create a key at https://app.blinkvm.dev/app/keys and set BLINK_SANDBOX_API_KEY; " +
+	"for a self-hosted controller, add --url <controller> or set BLINK_SANDBOX_URL"
 
 // printError writes the error to w: `<cli>: <message>` and `  fix: <fix>`, or one JSON line with --json.
 func printError(w io.Writer, err error, asJSON bool) {
@@ -96,9 +112,10 @@ func printErrorMasked(w io.Writer, err error, asJSON bool, m *secretMasker) {
 		}
 		message = mask(message)
 		fix = mask(fix)
-		e := map[string]string{"code": code, "message": message}
+		// The code and scope come from the answer too: masked like the message.
+		e := map[string]string{"code": mask(code), "message": message}
 		if scope != "" {
-			e["scope"] = scope
+			e["scope"] = mask(scope)
 		}
 		if fix != "" {
 			e["fix"] = fix

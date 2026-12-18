@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Pattern, Sequence, Tuple
 import httpx
 
 from ._client import SandboxError
-from ._errors import BuildException, FileUploadException, TemplateException, map_error
+from ._errors import BuildException, FileUploadException, TemplateException, api_entries, map_error
 from ._sandbox import _Http, _resolve
 
 START_HOOK_PATH = "/etc/e2b/start"
@@ -82,7 +82,7 @@ def start_hook_script(start_cmd: Optional[str], ready: Optional[ReadyCmd], user:
     def run(c: str) -> str:
         return f"sh -c {shlex.quote(c)}" if user == "root" else f"su -s /bin/sh {shlex.quote(user)} -c {shlex.quote(c)}"
     start = (
-        f'if ! running; then rm -f /run/e2b-golden-started; setsid {run(start_cmd)} >/var/log/blinkvm-start.log 2>&1 </dev/null & echo $! > "$pidf"; cat /proc/sys/kernel/random/boot_id > /run/e2b-start.boot 2>/dev/null || true; fi'
+        f'if ! running; then rm -f /run/e2b-golden-started; __odr_dfl=; [ ! -e /run/odr-default-signals ] || __odr_dfl=\'/usr/local/bin/blink-guest default-signals\'; setsid $__odr_dfl {run(start_cmd)} >/var/log/blinkvm-start.log 2>&1 </dev/null & echo $! > "$pidf"; cat /proc/sys/kernel/random/boot_id > /run/e2b-start.boot 2>/dev/null || true; fi'
         if start_cmd else ":"
     )
     return f"""#!/bin/sh
@@ -737,3 +737,6 @@ class AsyncTemplate(Template):
 
 def _conn_kw(kw: Dict[str, Any]) -> Dict[str, Any]:
     return {k: kw[k] for k in ("api_key", "api_url", "domain", "request_timeout", "headers") if k in kw}
+
+
+api_entries(AsyncTemplate)

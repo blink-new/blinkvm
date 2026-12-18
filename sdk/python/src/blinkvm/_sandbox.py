@@ -30,13 +30,15 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 import httpx
 
-from ._client import (REATTACH_BUDGET_S, SandboxError, SecretMasker, _EdgeGrant, _can_replay_body, _edge_origin,
+from ._client import (REATTACH_BUDGET_S, SandboxError, SecretMasker, _EdgeGrant, _KEY_IN_TEXT_RE, _can_replay_body,
+                      _edge_origin, _scrub_key_forms,
                       _interrupted, _is_connect_phase_error, _is_cut, _is_edge_route_not_found,
                       _is_idempotent_request, _is_pre_forward_edge_503, _is_terminal_edge_auth_error, _new_call_id,
                       _parse_edge_grant, _process_lost, _reattach_failed, _reattach_wait, _refused_before_start,
                       saved_login)
 from ._errors import (AuthenticationException, CommandExitException, FileNotFoundException, InvalidArgumentException,
-                      SandboxNotFoundException, TemplateException, TimeoutException, map_error)
+                      SandboxNotFoundException, TemplateException, TimeoutException, api_entries, api_entry,
+                      map_error)
 
 DEFAULT_API_URL = "https://api.blinkvm.dev"
 #: Seconds a command may run unless ``timeout`` says otherwise (0: no limit).
@@ -96,6 +98,34 @@ def _script_failed(what: str, path: str, code: int) -> SandboxError:
     return SandboxError(500, "default_user_files_failed",
                         f"could not {what} '{path}' for the default user (exit {code})",
                         fix="Name the user the call runs as, such as user=\"root\".", retryable=False)
+
+
+# Waits (seconds) before each new ask of one fork: about 7.5 seconds in all. A fork refused because a network change of
+# its parent holds the parent's network lock (409 network_change_in_progress, refused before anything is made) is asked
+# again as a new fork (a new Idempotency-Key). One whose outcome is unknown (409 idempotency_in_progress, a timeout, 429,
+# 5xx, a lost answer) is asked again with the same key, so the controller answers what that fork made and never makes a
+# second. A key's answer is kept 24 h (far past these asks) and among the controller's newest 50,000: a key evicted by
+# that cap meanwhile could make a second child.
+FORK_RETRY_DELAYS = (0.25, 0.5, 1.0, 2.0, 4.0)
+
+
+def _fork_retry(e: BaseException) -> str:
+    """How a failed ask of one fork goes on: "new" (a new fork), "same" (the same key again) or "final"."""
+    if not isinstance(e, SandboxError):
+        return "same" if isinstance(e, (httpx.TransportError, asyncio.TimeoutError)) else "final"
+    if e.status == 409:
+        return ("new" if e.code == "network_change_in_progress"
+                else "same" if e.code == "idempotency_in_progress" else "final")
+    return "same" if e.status in (0, 408, 429) or e.status >= 500 else "final"
+
+
+def _fork_count(count: Any, idempotency_key: Any = None) -> int:
+    """``count`` for fork: a whole number from 1 (1 with an ``idempotency_key``), checked before anything is sent."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise InvalidArgumentException(f"count must be a whole number from 1, got {count!r}", 400, "bad_request")
+    if idempotency_key is not None and (not isinstance(idempotency_key, str) or not idempotency_key or count != 1):
+        raise InvalidArgumentException("idempotency_key names one fork: send it with count=1", 400, "bad_request")
+    return count
 
 
 class _Deadline:
@@ -357,8 +387,9 @@ _ORIG_HTTP_CLIENT = _Http.client
 
 
 def _redact_json(v: Any, key: str) -> Any:
+    """An API refusal's decoded JSON without ``key``, and without any other BlinkVM key in either form."""
     if isinstance(v, str):
-        return v.replace(key, "[REDACTED]")
+        return _scrub_key_forms(v.replace(key, "[REDACTED]") if key else v)
     if isinstance(v, list):
         return [_redact_json(x, key) for x in v]
     if isinstance(v, dict):
@@ -379,7 +410,12 @@ def _redacted_response(res: httpx.Response, data: bytes, key: str) -> httpx.Resp
         out = data
         for form in _key_forms(key):
             out = out.replace(form, b"[REDACTED]")
+        out = _KEY_IN_TEXT_BYTES_RE.sub(b"[REDACTED]", out)
     return httpx.Response(res.status_code, headers=headers, content=out, request=res.request)
+
+
+# Every BlinkVM key in either form, for a refusal's body that is not JSON (_KEY_IN_TEXT_RE in _client.py).
+_KEY_IN_TEXT_BYTES_RE = re.compile(_KEY_IN_TEXT_RE.pattern.encode())
 
 
 def _key_forms(key: str) -> List[bytes]:
@@ -425,6 +461,10 @@ def _api_error(res: httpx.Response, body: str, key: Optional[str] = None) -> San
     hdr = res.headers.get("x-retryable")
     if retryable is None and hdr in ("true", "false"):
         retryable = hdr == "true"
+    # Whatever the answer held (a gateway's echo, a body that is no JSON), the error carries no BlinkVM key in either form.
+    code = _scrub_key_forms(code) if isinstance(code, str) else code
+    msg = _scrub_key_forms(msg) if isinstance(msg, str) else msg
+    fix = _scrub_key_forms(fix) if isinstance(fix, str) else fix
     return SandboxError(res.status_code, code, msg, fix=fix, retryable=retryable)
 
 
@@ -508,6 +548,11 @@ class ProcessInfo:
     args: List[str]
     envs: Dict[str, str]
     cwd: Optional[str] = None
+
+
+def _not_directory(path: str) -> InvalidArgumentException:
+    """E2B's answer to a mkdir over a file (envd's InvalidArgument)."""
+    return InvalidArgumentException(f"path already exists but it is not a directory: {path}", 400, "not_directory")
 
 
 class FileType(str, Enum):
@@ -1196,8 +1241,11 @@ class AsyncSandbox:
 
     @classmethod
     async def fork(cls, sandbox_id: str, count: int = 1, timeout: Optional[float] = None,  # type: ignore[override]
-                   metadata: Optional[Dict[str, str]] = None, **conn: Any) -> List[Any]:
-        return await cls({"id": sandbox_id}, _resolve(**conn))._fork(count, timeout, metadata)
+                   metadata: Optional[Dict[str, str]] = None, idempotency_key: Optional[str] = None,
+                   **conn: Any) -> List[Any]:
+        _fork_count(count, idempotency_key)
+        return await cls({"id": sandbox_id}, _resolve(**conn))._fork(count, timeout, metadata,
+                                                                     conn.get("request_timeout"), idempotency_key)
 
     @staticmethod
     async def update_network(sandbox_id: str, allow_out: Optional[List[str]] = None,  # type: ignore[override]
@@ -1480,22 +1528,80 @@ class AsyncSandbox:
         return SnapshotInfo(snapshot_id=s["name"], names=[s["name"]], sandbox_id=s.get("sandboxId"),
                             created_at=_dt(s.get("createdAt")) if s.get("createdAt") else None, bytes=s.get("bytes"))
 
-    async def _fork(self, count: int = 1, timeout: Optional[float] = None,
-                   metadata: Optional[Dict[str, str]] = None) -> List[Union["AsyncSandbox", BaseException]]:
-        """New sandboxes from this one's current files and memory."""
-        async def one() -> Union["AsyncSandbox", BaseException]:
-            body: Dict[str, Any] = {}
-            if timeout:
-                body["ttlSeconds"] = _ttl(timeout)
-            if metadata:
-                body["labels"] = _labels(metadata)
-            try:
-                info = await self._json("POST", "/fork", json_body=body, idempotent=True,
-                                        headers={"Idempotency-Key": str(uuid.uuid4())})
-                return type(self)(info, self._conn, self._auto_resume)
-            except BaseException as e:  # noqa: BLE001 - each fork's failure is its entry
-                return e
-        return list(await asyncio.gather(*[one() for _ in range(max(1, count))]))
+    async def _fork(self, count: int = 1, timeout: Optional[float] = None, metadata: Optional[Dict[str, str]] = None,
+                    request_timeout: Optional[float] = None,
+                    idempotency_key: Optional[str] = None) -> List[Union["AsyncSandbox", BaseException]]:
+        """New sandboxes from this one's current files and memory, one after another (a fork holds its parent's network
+        lock while it copies the parent, so forks sent together would refuse each other). Each entry is a sandbox, or the
+        error that stopped it: the first fork that fails for good ends the run, and the ones after it get the same error,
+        unsent. ``request_timeout`` (seconds) bounds the whole run, auto-resume of a paused parent included, and a cancel
+        ends it: either raises at once, the error carrying ``forks`` (the sandboxes made) and ``pending_key`` (the
+        Idempotency-Key of a fork that may have been made; ``fork(count=1, idempotency_key=pending_key)`` gets it, the
+        controller answering what that key made). FORK_RETRY_DELAYS says how one fork is asked again."""
+        n = _fork_count(count, idempotency_key)
+        body: Dict[str, Any] = {}
+        if timeout:
+            body["ttlSeconds"] = _ttl(timeout)
+        if metadata:
+            body["labels"] = _labels(metadata)
+        deadline = None if request_timeout is None else time.monotonic() + request_timeout
+        pending: List[Optional[str]] = [None]
+
+        def over() -> SandboxError:
+            return SandboxError(408, "request_timeout", f"fork did not finish within {request_timeout} s "
+                                "(request_timeout)", retryable=True)
+
+        def left() -> Optional[float]:
+            if deadline is None:
+                return None
+            rest = deadline - time.monotonic()
+            if rest <= 0:
+                raise over()
+            return rest
+
+        async def one(first: Optional[str]) -> Union["AsyncSandbox", BaseException]:
+            key = first or str(uuid.uuid4())
+            for wait in (*FORK_RETRY_DELAYS, None):
+                # Checked right before each ask: nothing is sent past the run's deadline.
+                rest = left()
+                pending[0] = key
+                ask = self._json("POST", "/fork", json_body=body, idempotent=True,
+                                 headers={"Idempotency-Key": key}, **({"timeout": rest} if rest is not None else {}))
+                try:
+                    # The whole ask, a paused parent's auto-resume and the client's own waits included, within the run.
+                    info = await (ask if rest is None else asyncio.wait_for(ask, rest))
+                    pending[0] = None
+                    return type(self)(info, self._conn, self._auto_resume)
+                except asyncio.TimeoutError:
+                    if deadline is not None and deadline - time.monotonic() <= 0:
+                        raise over() from None
+                    e: BaseException = SandboxError(408, "request_timeout", "the fork's ask timed out", retryable=True)
+                except Exception as err:  # noqa: BLE001 - a cancel (BaseException) goes through
+                    e = err
+                how = _fork_retry(e)
+                if how != "same":
+                    pending[0] = None
+                if wait is None or how == "final":
+                    return e
+                if how == "new":
+                    key = str(uuid.uuid4())
+                rest = left()
+                await asyncio.sleep(wait if rest is None else min(wait, rest))
+            raise AssertionError("unreachable")
+
+        out: List[Union["AsyncSandbox", BaseException]] = []
+        try:
+            while len(out) < n:
+                r = await one(idempotency_key if not out else None)
+                if isinstance(r, BaseException):
+                    out.extend([r] * (n - len(out)))
+                    break
+                out.append(r)
+            return out
+        except BaseException as e:
+            e.forks = [x for x in out if not isinstance(x, BaseException)]  # type: ignore[attr-defined]
+            e.pending_key = pending[0]  # type: ignore[attr-defined]
+            raise
 
     async def _update_network(self, allow_out: Optional[List[str]] = None, deny_out: Optional[List[str]] = None,
                              allow_internet_access: Optional[bool] = None) -> None:
@@ -1675,11 +1781,15 @@ def _dualize(cls: Any) -> Any:
                        ("pause", "_pause"), ("beta_pause", "_pause"), ("create_snapshot", "_create_snapshot"),
                        ("list_snapshots", "_list_snapshots"), ("connect", "_connect"), ("resume", "_connect"),
                        ("get_metrics", "_get_metrics"), ("fork", "_fork"), ("update_network", "_update_network")):
-        setattr(cls, name, _Dual(cls.__dict__[name], cls.__dict__[inst]))
+        on_instance = cls.__dict__[inst]
+        if inspect.iscoroutinefunction(on_instance):
+            on_instance = api_entry(on_instance)
+        setattr(cls, name, _Dual(cls.__dict__[name], on_instance))
     return cls
 
 
-_dualize(AsyncSandbox)
+# Public calls raise API errors trimmed to the caller's line (the instance side of each _Dual is wrapped in _dualize).
+_dualize(api_entries(AsyncSandbox))
 
 
 async def _size_for(http: _Http, cpu: Optional[int], mem: Optional[int]) -> str:
@@ -1859,6 +1969,8 @@ def _entry(e: Dict[str, Any]) -> EntryInfo:
 class AsyncFilesystem:
     def __init__(self, sbx: AsyncSandbox) -> None:
         self._s = sbx
+        # Once a host's mkdir answers `created`, mkdir asks it alone (no stat first).
+        self._mkdir_reports_created = False
 
     async def read(self, path: str, format: str = "text", user: Optional[str] = None,  # noqa: A002 - the API's name
                    request_timeout: Optional[float] = None) -> Any:
@@ -1992,28 +2104,60 @@ class AsyncFilesystem:
 
     async def mkdir(self, path: str, user: Optional[str] = None) -> bool:
         """Makes a folder and its parents, the call's user's (the sandbox's default user when it names none); False when
-        it already existed."""
-        if await self.exists(path):
-            return False
+        it already existed. A file in the way raises ``InvalidArgumentException`` (code ``not_directory``), as E2B does."""
+        # A host that reports `created` decides alone, in one call, as TypeScript's mkdir does.
+        if not self._mkdir_reports_created:
+            try:
+                info = await self.get_info(path)
+                if info.type == FileType.DIR:
+                    return False
+                if info.type == FileType.FILE:
+                    raise _not_directory(path)
+            except SandboxNotFoundException:
+                # A deleted sandbox (also a FileNotFoundException) fails the call here, not as a missing folder.
+                raise
+            except FileNotFoundException:
+                pass
         body: Dict[str, Any] = {"path": path, "parents": True}
         as_user = await self._s._user(user)
         if as_user:
             body["user"] = as_user
         try:
-            await self._s._json("POST", "/files/mkdir", json_body=body, idempotent=True, subject="file")
+            r = await self._s._json("POST", "/files/mkdir", json_body=body, idempotent=True, subject="file")
+            if isinstance(r, dict) and isinstance(r.get("created"), bool):
+                self._mkdir_reports_created = True
+                return r["created"]
         except SandboxError as e:
+            # A host from before not_directory answers a file in the way as already_exists: a parents mkdir meets
+            # EEXIST only there, since an existing folder is no error.
+            if e.status == 409 and e.code == "already_exists":
+                raise _not_directory(path) from None
             # For the default user where it may not make one (under a root folder): made as root, each new folder the
             # user's (the controller's MKDIRS), as E2B makes it; as root, as before, by a key that cannot run that.
             if not (not user and as_user and as_user != "root" and e.code == "permission_denied"):
                 raise
             code = await self._s._as_root(_MKDIRS_AS_OWNER, [path, as_user])
             if code == 13:
+                # Root could not make it either: a file in the way (root sees it where the user could not).
+                try:
+                    in_way = (await self.get_info(path)).type != FileType.DIR
+                except SandboxError:
+                    in_way = False
+                if in_way:
+                    raise _not_directory(path) from None
                 raise
             if code is not None and code != 0:
                 raise _script_failed("make", path, code) from None
             if code is None:
-                await self._s._json("POST", "/files/mkdir", json_body={"path": path, "parents": True},
-                                    idempotent=True, subject="file")
+                try:
+                    r = await self._s._json("POST", "/files/mkdir", json_body={"path": path, "parents": True},
+                                            idempotent=True, subject="file")
+                except SandboxError as e2:
+                    if e2.status == 409 and e2.code == "already_exists":
+                        raise _not_directory(path) from None
+                    raise
+                if isinstance(r, dict) and isinstance(r.get("created"), bool):
+                    return r["created"]
         return True
 
     async def rename(self, old_path: str, new_path: str, user: Optional[str] = None) -> EntryInfo:
@@ -2229,6 +2373,9 @@ class AsyncCommands:
         if background:
             if tag:
                 body["tag"] = tag
+            # As on E2B, a background command's stdin is /dev/null (a read ends at once) unless stdin=True keeps it
+            # open for send_stdin. A host from before keepStdin keeps it open either way.
+            body["keepStdin"] = bool(stdin)
             try:
                 r = await self._s._json("POST", "/exec", json_body={**body, "background": True})
             except SandboxError as e:
@@ -2797,3 +2944,8 @@ class AsyncSecret:
         if res.status_code >= 400:
             raise map_error(_api_error(res, res.text))
         return True
+
+
+for _cls in (AsyncPorts, AsyncSandboxPaginator, AsyncSnapshotPaginator, AsyncFilesystem, AsyncWatchHandle, AsyncCommands,
+             AsyncCommandInput, AsyncCommandHandle, AsyncPty, AsyncPtyHandle, AsyncSecret):
+    api_entries(_cls)

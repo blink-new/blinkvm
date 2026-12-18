@@ -1,0 +1,24 @@
+{
+  "version": "1.0.9",
+  "product": "BlinkVM",
+  "repository": "https://github.com/blink-new/blinkvm",
+  "homepage": "https://blinkvm.dev",
+  "bugs": {
+    "url": "https://blinkvm.dev/docs/troubleshooting/",
+    "email": "support@blinkvm.dev"
+  },
+  "binary": "blinkvm",
+  "npm": {
+    "sdk": "@blinkdotnew/blinkvm",
+    "mcp": "@blinkdotnew/blinkvm-mcp",
+    "mcpBinary": "blinkvm-mcp",
+    "cliPlatformPrefix": "@blinkdotnew/blinkvm-cli-"
+  },
+  "pypi": "blinkvm",
+  "mcpRegistry": {
+    "name": "dev.blinkvm/sandbox",
+    "title": "BlinkVM sandboxes",
+    "description": "Create BlinkVM sandboxes, run commands, edit files and open preview URLs from any MCP client.",
+    "websiteUrl": "https://blinkvm.dev/docs/mcp/"
+  }
+}

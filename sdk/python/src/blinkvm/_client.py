@@ -40,11 +40,19 @@ WORKDIR = "/work"
 REDACTED = "[REDACTED]"
 _BEARER_TOKEN_RE = re.compile(r"\b(Bearer\s+)([^\s\"'<>]+)", re.IGNORECASE)
 _ACCESS_TOKEN_RE = re.compile(r"([?&]access_token=)([^&\s\"'<>]+)")
+# Every BlinkVM key wherever text holds one: a sandbox key (odr_sk_...), an API key (odr_...), a SCIM token (scim_...)
+# and a sandbox key's E2B form (e2b_ and the key in hex, either letter case). KEY_IN_TEXT in src/secret-keys.ts.
+_KEY_IN_TEXT_RE = re.compile(r"(?:odr|scim)_[A-Za-z0-9_-]{32,}|[eE]2[bB]_[0-9A-Fa-f]{40,}")
 
 
 def _scrub_auth_tokens(text: str) -> str:
     text = _BEARER_TOKEN_RE.sub(r"\1" + REDACTED, text)
     return _ACCESS_TOKEN_RE.sub(r"\1" + REDACTED, text)
+
+
+def _scrub_key_forms(text: str) -> str:
+    """``text`` with every BlinkVM key in either form (_KEY_IN_TEXT_RE) replaced by ``[REDACTED]``."""
+    return _KEY_IN_TEXT_RE.sub(REDACTED, text)
 
 
 def _is_proper_prefix_of_any(buf: str, offset: int, values: List[str]) -> bool:
@@ -185,6 +193,13 @@ class SecretMasker:
                     if crlf != v:
                         insert(crlf)
                         variants.append(crlf)
+                # Each value as it reads once any BlinkVM key inside it is taken out: another masker (the client's), or
+                # the error's own construction, may scrub that key first, and the rest must still be masked whole.
+                for cand in list(variants):
+                    scrubbed = _scrub_key_forms(cand)
+                    if scrubbed != cand and scrubbed != REDACTED:
+                        insert(scrubbed)
+                        variants.append(scrubbed)
                 for cand in variants:
                     if len(cand) >= 4:
                         esc_utf8 = json.dumps(cand, ensure_ascii=False)[1:-1]
@@ -247,9 +262,13 @@ class SecretMasker:
         return _scan_mask_text(text, values, first_chars, True)[0]
 
     def mask_error(self, text: str) -> str:
+        """Masks sandbox secrets, auth tokens and bearer/access_token credentials, then any BlinkVM key left in either
+        form: known values first, so a registered secret that holds a key is still masked whole."""
         if not text:
             return text
-        out = _scrub_auth_tokens(text)
+        return _scrub_key_forms(self._mask_known(_scrub_auth_tokens(text)))
+
+    def _mask_known(self, out: str) -> str:
         with self._lock:
             values, first_chars = self._values, self._first_chars
             creds = self._creds
@@ -338,6 +357,11 @@ class SandboxError(Exception):
     def __init__(self, status: int, code: str, message: str, fix: Optional[str] = None,
                  retryable: Optional[bool] = None, pid: Optional[int] = None, seq: Optional[int] = None,
                  scope: Optional[str] = None, retry_after: Optional[float] = None) -> None:
+        # Whatever made the error (an answer's fields, a name a caller passed), it carries no BlinkVM key in either form.
+        code = _scrub_key_forms(code) if isinstance(code, str) else code
+        message = _scrub_key_forms(message) if isinstance(message, str) else message
+        fix = _scrub_key_forms(fix) if isinstance(fix, str) else fix
+        scope = _scrub_key_forms(scope) if isinstance(scope, str) else scope
         super().__init__(f"{status} {code}: {message}" + (f" Fix: {fix}" if fix else ""))
         self.status = status
         self.code = code
@@ -1038,6 +1062,10 @@ def _make_api_error(
     retry_after = _parse_retry_after_header(headers)
     message = mask(raw_message) if mask else raw_message
     fix = mask(str(raw_fix)) if (mask and raw_fix) else (str(raw_fix) if raw_fix else None)
+    if code.startswith("trial_") or code.startswith("trials_"):
+        from ._errors import TrialError  # here, not at the top: _errors imports this module
+
+        return TrialError(message, status, code, fix=fix, retryable=retryable, retry_after=retry_after)
     return SandboxError(status, code, message, fix=fix, retryable=retryable, scope=scope, retry_after=retry_after)
 
 
@@ -1518,13 +1546,17 @@ class _Config:
         api_key = (
             api_key or os.environ.get("BLINK_SANDBOX_API_KEY") or os.environ.get("SANDBOX_API_KEY") or saved.get("token")
         )
-        if not base_url:
-            raise ValueError(
-                f"No controller URL. Fix: pass base_url, set BLINK_SANDBOX_URL, or run `{CLI_CONFIG_DIR} login`."
-            )
+        # No key at all is a new user of the hosted service: say how to get a key, not how to point at a controller.
         if not api_key:
             raise ValueError(
-                f"No team token. Fix: pass api_key, set BLINK_SANDBOX_API_KEY, or run `{CLI_CONFIG_DIR} login`."
+                "No BlinkVM API key. Fix: create a key at https://app.blinkvm.dev/app/keys and set BLINK_SANDBOX_API_KEY"
+                " (or pass api_key), or run `npx -y @blinkdotnew/blinkvm login` (one Approve click in the browser)."
+                " A self-hosted controller also needs BLINK_SANDBOX_URL."
+            )
+        if not base_url:
+            raise ValueError(
+                "No controller URL for this key. Fix: set BLINK_SANDBOX_URL to your self-hosted controller (or pass"
+                " base_url); a hosted key goes in BLINK_SANDBOX_API_KEY."
             )
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -3062,9 +3094,12 @@ class Sandbox:
                           callId=call_id)
         yield from self._events(body=body, call_id=call_id, reconnect=rc)
 
-    def spawn(self, cmd: Cmd, *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, tag: Optional[str] = None) -> "Process":
-        """Starts a background process."""
-        r = self._call_json("POST", "/exec", json_body=_exec_body(cmd, cwd, env, None, None, None, background=True, tag=tag))
+    def spawn(self, cmd: Cmd, *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, tag: Optional[str] = None,
+              keep_stdin: Optional[bool] = None) -> "Process":
+        """Starts a background process. ``keep_stdin=False`` gives it /dev/null for stdin (a read ends at once, E2B's
+        default); by default stdin stays open for ``write_stdin``."""
+        r = self._call_json("POST", "/exec", json_body=_exec_body(cmd, cwd, env, None, None, None, background=True, tag=tag,
+                                                                 keepStdin=keep_stdin))
         return Process(self, r["pid"])
 
     def pause(self) -> SandboxInfo:
@@ -4402,8 +4437,10 @@ class AsyncSandbox:
         async for e in self._events(body=body, call_id=call_id, reconnect=rc):
             yield e
 
-    async def spawn(self, cmd: Cmd, *, cwd: Optional[str] = None, tag: Optional[str] = None) -> "AsyncProcess":
-        r = await self._call_json("POST", "/exec", json_body=_exec_body(cmd, cwd, None, None, None, None, background=True, tag=tag))
+    async def spawn(self, cmd: Cmd, *, cwd: Optional[str] = None, tag: Optional[str] = None,
+                    keep_stdin: Optional[bool] = None) -> "AsyncProcess":
+        r = await self._call_json("POST", "/exec", json_body=_exec_body(cmd, cwd, None, None, None, None, background=True,
+                                                                       tag=tag, keepStdin=keep_stdin))
         return AsyncProcess(self, r["pid"])
 
     async def read_file(self, path: str) -> bytes:

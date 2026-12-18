@@ -1,6 +1,6 @@
 {
   "name": "@blinkdotnew/blinkvm-mcp",
-  "version": "1.0.4",
+  "version": "1.0.9",
   "description": "MCP server for BlinkVM: create sandboxes, run commands, edit files and open preview URLs from any MCP client.",
   "license": "Apache-2.0",
   "type": "module",
@@ -22,7 +22,11 @@
     "README.md"
   ],
   "dependencies": {
-    "@blinkdotnew/blinkvm": "1.0.4"
+    "@blinkdotnew/blinkvm": "1.0.9"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json"
