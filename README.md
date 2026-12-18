@@ -93,11 +93,11 @@ jobs:
 <details>
 <summary><b>Switch eligible jobs with one command</b></summary>
 
-Run it on an up-to-date default branch with clean workflows, after `gh auth login`. The CLI rewrites eligible `runs-on` lines and opens a pull request. `blinkvm-agent switch --rollback` restores the files it changed.
+Needs Node.js 18.18+ and `gh auth login`; run it on an up-to-date default branch with clean workflows. The installer puts `blinkvm-agent` in `~/.local/bin`. The CLI rewrites eligible `runs-on` lines and opens a pull request. `blinkvm-agent switch --rollback` restores the files it changed.
 
 ```sh
 curl -fsSL https://blinkvm.dev/install.sh | sh
-blinkvm-agent switch --dir . --pr
+~/.local/bin/blinkvm-agent switch --dir . --pr
 ```
 
 </details>
@@ -136,7 +136,7 @@ In Claude Code:
 /plugin install blinkvm@blinkvm
 ```
 
-The Claude Code plugin adds sandbox and CI tools. Other agents can use the [MCP servers](sdk/mcp/) ([Glama listing](https://glama.ai/mcp/servers/blink-new/blinkvm)) or [LangChain and Mastra](integrations/).
+The Claude Code plugin adds sandbox and CI tools. Other agents can use the [sandbox MCP server](sdk/mcp/) ([Glama listing](https://glama.ai/mcp/servers/blink-new/blinkvm)), the [CI MCP server](mcp/) or [LangChain and Mastra](integrations/).
 
 ## Self-host the open-source Firecracker engine
 
@@ -151,7 +151,7 @@ Measured on one AWS `c8i.4xlarge` host with no network hop, `n=30`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-arch-dark.png">
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-arch-light.png">
-  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which hands out a ready clone of a warm golden snapshot. Each sandbox is one jailed Firecracker v1.18.0 microVM with a seccomp jail and optional patches, an XFS reflink copy-on-write disk, its own netns, nftables and DNS egress filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
+  <img alt="How a sandbox starts: your agent calls /v1/sandboxes on odr-hostd, which hands out a ready clone of a warm golden snapshot. Each sandbox is its own Firecracker v1.18.0 microVM (10 patches optional) with an XFS reflink copy-on-write disk, a dedicated TAP device with nftables rules and a DNS filter, and a guest agent over vsock." src=".github/assets/readme-arch-light.png" width="100%">
 </picture>
 
 <details>
@@ -235,7 +235,7 @@ Reproduce the latency numbers:
 ```sh
 # Cold restore, paused hand-out and warm resume (p50/p90/p99):
 odr-hostd sandbox --golden /srv/golden/default --n 30
-# N concurrent clone restores to a live guest agent:
+# 20 clone restores to a live guest agent, 10 at a time:
 odr-hostd restore --golden /srv/golden/default --n 20
 ```
 

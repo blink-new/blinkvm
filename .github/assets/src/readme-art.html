@@ -123,16 +123,16 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
 
 <div id="arch" class="frame">
   <h2>How a sandbox starts</h2>
-  <p class="lede">Every sandbox is a copy-on-write clone of a warm snapshot, in its own jailed Firecracker microVM.</p>
+  <p class="lede">Every sandbox is a copy-on-write clone of a warm snapshot, in its own Firecracker microVM.</p>
   <div class="flow">
     <div class="node">Your agent<small>SDK, CLI, MCP or REST</small></div>
     <div class="arrow"><span>REST<br>/v1/sandboxes</span></div>
     <div class="node brand">odr-hostd<small>Pool of ready clones of a warm golden snapshot</small></div>
     <div class="arrow"><span>hands out a<br>ready clone</span></div>
     <div class="vm"><div class="t">One microVM per sandbox</div><div class="g">
-      <div class="c">Firecracker v1.18.0<small>seccomp jail; 10 patches optional</small></div>
+      <div class="c">Firecracker v1.18.0<small>one VMM process; 10 patches optional</small></div>
       <div class="c">Copy-on-write disk<small>XFS reflink clone of the rootfs</small></div>
-      <div class="c">Own network<small>netns, nftables, DNS egress filter</small></div>
+      <div class="c">Dedicated network<small>own TAP, nftables rules, DNS filter</small></div>
       <div class="c">Guest agent<small>commands, files, PTYs over vsock</small></div>
     </div></div>
   </div>
