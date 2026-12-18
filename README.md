@@ -89,7 +89,7 @@ export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
 /plugin install blinkvm@blinkvm
 ```
 
-Other agents: [MCP servers](sdk/mcp/), [LangChain and Mastra](integrations/).
+Other agents: [MCP servers](sdk/mcp/) ([Glama listing](https://glama.ai/mcp/servers/blink-new/blinkvm)), [LangChain and Mastra](integrations/).
 
 </details>
 
