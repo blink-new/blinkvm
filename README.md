@@ -2,15 +2,17 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. GitHub Actions runners at 67% less per minute than GitHub's same size. E2B-compatible sandboxes that resume 2.2 times faster than E2B. $0.0576 per hour for a 2 vCPU, 2 GiB sandbox." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux microVMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
 
-<p align="center"><b>GitHub Actions runners and AI agent sandboxes on fast Linux microVMs. Billed per second.</b></p>
+<p align="center"><b>BlinkVM: GitHub Actions runners and E2B-compatible sandboxes, billed per second.</b></p>
 
 <p align="center">
   <a href="https://app.blinkvm.dev/signup"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-start-dark.png"><img alt="Start free" src=".github/assets/readme-btn-start-light.png" height="44"></picture></a>&nbsp;&nbsp;<a href="https://blinkvm.dev/docs/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-btn-docs-dark.png"><img alt="Read the docs" src=".github/assets/readme-btn-docs-light.png" height="44"></picture></a>
 </p>
+
+## Quickstart
 
 **CI runners:** install the [GitHub App](https://app.blinkvm.dev/signup), then change one line.
 
@@ -20,53 +22,13 @@ jobs:
     runs-on: blink  # was: ubuntu-latest
 ```
 
-**Sandboxes:** `pip install blinkvm`, set `BLINK_SANDBOX_API_KEY`, then run code.
+**Sandboxes:** [get an API key](https://app.blinkvm.dev/signup), set `BLINK_SANDBOX_API_KEY`, then run code.
 
 ```python
-from blinkvm import Sandbox
+from blinkvm import Sandbox  # pip install blinkvm
 with Sandbox.create("code-interpreter-v1") as sbx:
     print(sbx.run_code("print(6 * 7)").logs.stdout[0])  # 42
 ```
-
-## GitHub Actions runners, 67% cheaper
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-ci-light.png">
-  <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
-</picture>
-
-- **Fresh VM per job.** Ubuntu 26.04, like `ubuntu-latest`. Wiped when the job ends.
-- **Per-second billing.** Boot and teardown are free.
-- **Same workflows.** Steps, secrets and `actions/cache` work unchanged.
-- **x64 and arm64,** 2 to 16 vCPUs. See [every label](https://blinkvm.dev/docs/runners/labels/).
-
-<details>
-<summary><b>Switch every job with one command</b></summary>
-
-The CLI opens a pull request. `blinkvm-agent switch --rollback` undoes it.
-
-```sh
-curl -fsSL https://blinkvm.dev/install.sh | sh
-blinkvm-agent switch --dir . --pr
-```
-
-</details>
-
-## E2B-compatible sandboxes for AI agents
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-bench-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-bench-light.png">
-  <img alt="Sandbox speed, BlinkVM vs E2B, p50: resume after a 10-second pause 176 ms vs 383 ms (2.2x); resume a computer-use desktop 705 ms vs 1,128 ms (1.6x); run a shell command 10.6 ms vs 33.3 ms (3.1x); write a 4 KiB file 5.7 ms vs 22.1 ms (3.9x); read a 4 KiB file 4.5 ms vs 22.4 ms (5.0x)." src=".github/assets/readme-bench-light.png" width="100%">
-</picture>
-
-- **Coding agents:** commands, files, terminals, ports and `run_code`.
-- **Computer use:** a desktop that resumes to its live view in 705 ms.
-- **RL environments:** fork one running sandbox into up to 20 copies.
-- **Price:** $0.0576/hour for 2 vCPU, 2 GiB. Paused sandboxes pay no compute.
-
-Every number comes from [raw rows you can download](https://blinkvm.dev/benchmarks/sandboxes/).
 
 <details>
 <summary><b>TypeScript</b></summary>
@@ -94,15 +56,77 @@ export E2B_API_KEY="$BLINK_SANDBOX_API_KEY"
 
 </details>
 
+## GitHub Actions runners, 67% cheaper
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-ci-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-ci-light.png">
+  <img alt="CI runner price per minute, BlinkVM vs GitHub, same size, Linux x64: blink (2 vCPU) $0.002 vs $0.006; blink-4vcpu $0.004 vs $0.012; blink-8vcpu $0.0073 vs $0.022; blink-16vcpu $0.014 vs $0.042. 67% less at every size." src=".github/assets/readme-ci-light.png" width="100%">
+</picture>
+
+Rates from [blinkvm.dev/pricing](https://blinkvm.dev/pricing/). Same-size build times: [CI scorecard](https://blinkvm.dev/benchmarks/).
+
+- **Fresh VM per job.** Ubuntu 26.04, like `ubuntu-latest`. Wiped when the job ends.
+- **Per-second billing.** Boot and teardown are free.
+- **Same workflows.** Steps, secrets and `actions/cache` work unchanged.
+- **x64 and arm64,** 2 to 16 vCPUs. See [every label](https://blinkvm.dev/docs/runners/labels/).
+
+<details>
+<summary><b>A complete workflow</b></summary>
+
+```yaml
+name: test
+on: [push]
+jobs:
+  test:
+    runs-on: blink
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test
+```
+
+</details>
+
+<details>
+<summary><b>Switch every job with one command</b></summary>
+
+The CLI opens a pull request. `blinkvm-agent switch --rollback` undoes it.
+
+```sh
+curl -fsSL https://blinkvm.dev/install.sh | sh
+blinkvm-agent switch --dir . --pr
+```
+
+</details>
+
+## E2B-compatible sandboxes for AI agents
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-bench-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-bench-light.png">
+  <img alt="Sandbox price per hour for 2 vCPU and 2 GiB: BlinkVM $0.0576, E2B $0.1332, Daytona $0.1332 (list price, read Dec 16, 2026). 57% less than E2B and Daytona." src=".github/assets/readme-bench-light.png" width="100%">
+</picture>
+
+- **Coding agents:** commands, files, terminals, ports and `run_code`.
+- **Computer use:** a full desktop with a live view.
+- **RL environments:** fork one running sandbox into up to 20 copies.
+- **Pause and resume:** files and processes come back. Paused sandboxes pay no compute.
+
+Measured p50: 176 ms to resume after a 10-second pause, 10.6 ms to run a command ([raw rows and method](https://blinkvm.dev/benchmarks/sandboxes/)).
+
 ## Pricing
 
-- **Free:** $10 credit to start.
-- **Pay as you go:** no monthly fee. Credit never expires.
-- **Team, Growth, Scale:** from $49/month for more sandboxes and vCPUs at once.
+| Plan | Monthly fee | At once |
+| --- | --- | --- |
+| Free | $0, with $10 credit | 10 sandboxes, 8 CI vCPUs |
+| Pay as you go | $0 + usage | 100 sandboxes, 256 CI vCPUs |
+| Team | $49 + usage | 500 sandboxes, 1,024 CI vCPUs |
 
-See [all plans and rates](https://blinkvm.dev/pricing/).
+Runners from $0.002/min. Sandboxes $0.0576/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
 
-## Use with coding agents (MCP)
+## Use from Claude Code and other agents (MCP)
+
+In Claude Code:
 
 ```text
 /plugin marketplace add blink-new/blinkvm
@@ -119,7 +143,7 @@ Run sandboxes on your own Linux host with `/dev/kvm`. The same SDKs work against
 - **0.85 ms** warm resume (p50).
 - **45 of 45** isolation checks pass.
 
-Measured on one AWS `c8i.4xlarge` host, `n=30`.
+Measured on one AWS `c8i.4xlarge` host with no network hop, `n=30`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-arch-dark.png">
