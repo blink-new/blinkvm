@@ -3,7 +3,7 @@ name: Release SDKs and CLI
 # Bump sdk/release.json and run node scripts/release/sdk.mjs stamp before tagging.
 on:
   push:
-    tags: ["sdk-v[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["sdk-v[0-9]+.[0-9]+.[0-9]+*"]
   pull_request:
     paths:
       - "sdk/**"
@@ -163,6 +163,8 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       # Trusted publishing (OIDC, no token) needs npm 11.5.1 or later; moving a dist-tag through it needs 11.21.0.
+      # setup-node writes an .npmrc whose token is a placeholder (NODE_AUTH_TOKEN=XXXXX-...); each npm step below sets it
+      # empty, so npm uses trusted publishing and an OIDC failure reports itself, not a 401 on the placeholder.
       - name: npm with trusted publishing
         run: npm install -g npm@11.21.3 && npm --version
       # npm lists a new version, and moves `latest` to it, minutes before it serves the tarball: after sdk-v1.0.1,
@@ -170,6 +172,8 @@ jobs:
       # group waits until npm serves its tarballs before the group that depends on it goes out, and `latest` moves
       # only after a clean install works (the last two steps).
       - name: Platform packages first, then the SDK (its optional dependencies), then the MCP server, under `next`
+        env:
+          NODE_AUTH_TOKEN: ""
         run: |
           set -euo pipefail
           flags=(--access public --tag next --provenance)
@@ -225,6 +229,8 @@ jobs:
           for f in "${mcp[@]}"; do publish "$f"; done
           served "${mcp[@]}"
       - name: A clean install of the SDK and the MCP server works, and the CLI runs
+        env:
+          NODE_AUTH_TOKEN: ""
         run: |
           set -euo pipefail
           manifest() { tar -xzOf "$1" package/package.json; }
@@ -253,6 +259,8 @@ jobs:
       # or CLI packages kept at an older `cliVersion`): each package's current `latest` is read fresh from the
       # registry's dist-tags endpoint (not cached) just before the move, and a failed read stops the step.
       - name: Move latest to the new versions, platform packages first
+        env:
+          NODE_AUTH_TOKEN: ""
         run: |
           set -euo pipefail
           # Exits 0 when release version $1 is newer than $2 (x.y.z; prereleases never get here).
