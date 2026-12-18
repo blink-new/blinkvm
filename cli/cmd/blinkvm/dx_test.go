@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flag"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -167,7 +168,9 @@ func TestErrorPrinter(t *testing.T) {
 			"{cli}: not_found (404): sandbox not found\n  fix: list live ones with GET /v1/sandboxes\n", "not_found"},
 		{&APIError{Status: 503, Code: "capacity", Message: "no capacity"},
 			"{cli}: capacity (503): no capacity\n  fix: retry in a minute, or pass --size with another size (`{cli} sizes`)\n", "capacity"},
-		{errNoLogin, "{cli}: " + errNoLogin.Error() + "\n  fix: run: {cli} login (add --url <controller> for a self-hosted one)\n", "not_logged_in"},
+		{errNoLogin, "{cli}: not logged in: run `{cli} login` (one Approve click in the browser) or set BLINK_SANDBOX_API_KEY\n" +
+			"  fix: run `{cli} login`, or create a key at https://app.blinkvm.dev/app/keys and set BLINK_SANDBOX_API_KEY; " +
+			"for a self-hosted controller, add --url <controller> or set BLINK_SANDBOX_URL\n", "not_logged_in"},
 		{run(globals{}, []string{"exce"}), "{cli}: unknown command exce\n  fix: did you mean exec? (`{cli} help` lists every command)\n", "usage"},
 	}
 	for _, c := range cases {
@@ -333,16 +336,93 @@ func TestCommandNotFound(t *testing.T) {
 }
 
 func TestCommandHelpPages(t *testing.T) {
-	for _, c := range []string{"run", "create", "new", "exec", "push", "pull", "shell", "preview", "ports", "snapshot", "delete", "rm", "token", "tokens"} {
-		h, ok := commandHelp[map[string]string{"new": "create", "ports": "preview", "rm": "delete", "tokens": "token"}[c]]
-		if !ok {
-			h, ok = commandHelp[c]
-		}
-		if !ok || !strings.Contains(h, "%[1]s ") {
+	// Every command and alias has its own page, so `help <command>` and `<command> --help` never fall through to the
+	// command itself (whose flag parser answers "flag: help requested") or to the top-level help.
+	for _, c := range verbs {
+		h, ok := commandHelpText(c)
+		if !ok || !strings.HasPrefix(h, cliName+" ") {
 			t.Fatalf("no help page for %s", c)
 		}
 	}
 	if printCommandHelp("nope") {
 		t.Fatal("unknown command printed help")
+	}
+}
+
+func TestHelpRequest(t *testing.T) {
+	login, _ := commandHelpText("login")
+	create, _ := commandHelpText("create")
+	helpPage, _ := commandHelpText("help")
+	cases := []struct {
+		args []string
+		want string // "" for not a help request, "usage" for the top-level help
+	}{
+		{nil, "usage"},
+		{[]string{"help"}, "usage"},
+		{[]string{"--help"}, "usage"},
+		{[]string{"-h"}, "usage"},
+		{[]string{"help", "login"}, login},
+		{[]string{"login", "--help"}, login},
+		{[]string{"login", "-h"}, login},
+		{[]string{"help", "--help"}, helpPage},
+		{[]string{"help", "-h"}, helpPage},
+		// Later among the flags, the command's own parser decides (TestHelpFlagAmongFlags).
+		{[]string{"login", "--url", "https://x", "--help"}, ""},
+		{[]string{"secret-rule", "set", "sbx_1", "K", "--value", "-h"}, ""},
+		{[]string{"new", "--help"}, create},
+		{[]string{"help", "new"}, create},
+		{[]string{"exec", "sbx_1", "--", "ls", "--help"}, ""},
+		{[]string{"run", "--", "grep", "-h", "x"}, ""},
+		{[]string{"ls"}, ""},
+	}
+	for _, c := range cases {
+		var buf bytes.Buffer
+		ok, err := helpRequest(c.args, &buf)
+		switch {
+		case err != nil:
+			t.Errorf("%v: %v", c.args, err)
+		case c.want == "" && (ok || buf.Len() > 0):
+			t.Errorf("%v: printed help %q", c.args, buf.String())
+		case c.want == "usage" && (!ok || buf.String() != usage):
+			t.Errorf("%v: want the top-level help, got %q", c.args, buf.String())
+		case c.want != "" && c.want != "usage" && (!ok || buf.String() != c.want+"\n"):
+			t.Errorf("%v: want %q, got %q", c.args, c.want, buf.String())
+		}
+	}
+	// A help request for a command that does not exist is a usage error (exit 2) with "did you mean".
+	for _, args := range [][]string{{"help", "lgin"}, {"lgin", "--help"}} {
+		var buf bytes.Buffer
+		ok, err := helpRequest(args, &buf)
+		var u usageErr
+		if ok || buf.Len() > 0 || !errors.As(err, &u) || !strings.Contains(describeFix(err), "did you mean login?") {
+			t.Errorf("%v: %v %v %q", args, ok, err, buf.String())
+		}
+	}
+	// The top-level help leads with the hosted sandboxes; CI and self-hosting come after.
+	first, rest, _ := strings.Cut(usage, "\n")
+	if !strings.Contains(first, "hosted sandboxes for AI agents") || strings.Contains(first, "own cloud") ||
+		!strings.Contains(rest, "Blink Runners for CI") || !strings.Contains(rest, "self-hosted") {
+		t.Fatalf("top-level help starts %q", first)
+	}
+}
+
+func describeFix(err error) string {
+	_, _, fix := describe(err)
+	return fix
+}
+
+// A help flag among a command's flags is a help request only where its flag parser reads it as a flag: as a flag's value
+// (`--value -h`) it stays the value.
+func TestHelpFlagAmongFlags(t *testing.T) {
+	fs := flag.NewFlagSet("login", flag.ContinueOnError)
+	fs.String("url", "", "")
+	if _, _, err := parse(fs, []string{"--url", "https://x", "--help"}); !errors.Is(err, errHelpRequested) {
+		t.Fatalf("--help after a flag: %v", err)
+	}
+	fs = flag.NewFlagSet("set", flag.ContinueOnError)
+	v := fs.String("value", "", "")
+	pos, _, err := parse(fs, []string{"sbx_1", "K", "--value", "-h"})
+	if err != nil || *v != "-h" || strings.Join(pos, " ") != "sbx_1 K" {
+		t.Fatalf("--value -h: %v %q %q", err, *v, pos)
 	}
 }

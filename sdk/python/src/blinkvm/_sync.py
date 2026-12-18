@@ -13,6 +13,8 @@ import threading
 from typing import Any, Iterator, Optional
 
 from . import _sandbox as A
+from ._client import SandboxError
+from ._errors import public_error
 
 _loop: Optional[asyncio.AbstractEventLoop] = None
 _lock = threading.Lock()
@@ -33,7 +35,12 @@ def _run(coro: Any) -> Any:
     if threading.current_thread().name == "blinkvm-sync":
         coro.close()
         raise RuntimeError("a blocking blinkvm call from inside the SDK's event loop; use AsyncSandbox in async code")
-    return asyncio.run_coroutine_threadsafe(coro, _get_loop()).result()
+    try:
+        return asyncio.run_coroutine_threadsafe(coro, _get_loop()).result()
+    except SandboxError as e:
+        # Raised here, in the caller's thread, without the event loop's and concurrent.futures' frames: the traceback is
+        # the caller's line and the one-line error, whose message carries the fix.
+        raise public_error(e)  # noqa: B904 - the cause is dropped on purpose
 
 
 #: Async classes and the blocking wrapper each is shown as.
@@ -193,6 +200,17 @@ class Sandbox(_Proxy):
         _run(self._a.kill())
 
 
+def _sync_forks(cls: Any, r: Any) -> Any:
+    """Runs `r`; an error that carries a cut-short fork run's ``forks`` carries them as blocking sandboxes."""
+    try:
+        return _run(r) if inspect.isawaitable(r) else r
+    except BaseException as e:
+        made = getattr(e, "forks", None)
+        if isinstance(made, list):
+            e.forks = [cls(x) if isinstance(x, A.AsyncSandbox) else x for x in made]  # type: ignore[attr-defined]
+        raise
+
+
 class _SyncDual:
     """Static on the class (with an id), bound on an instance; both blocking."""
 
@@ -205,9 +223,11 @@ class _SyncDual:
 
             def static(*args: Any, **kw: Any) -> Any:
                 r = fn(*args, **kw)
-                r = _run(r) if inspect.isawaitable(r) else r
+                r = _sync_forks(owner, r)
                 if isinstance(r, A.AsyncSandbox):
                     return owner(r)
+                if isinstance(r, list):
+                    return [owner(x) if isinstance(x, A.AsyncSandbox) else x for x in r]
                 return _wrap(r)
             static.__name__ = self.name
             static.__doc__ = fn.__doc__
@@ -216,7 +236,7 @@ class _SyncDual:
 
         def inst(*args: Any, **kw: Any) -> Any:
             r = bound(*args, **kw)
-            r = _run(r) if inspect.isawaitable(r) else r
+            r = _sync_forks(type(obj), r)
             if isinstance(r, A.AsyncSandbox):
                 return type(obj)(r)
             if isinstance(r, list):

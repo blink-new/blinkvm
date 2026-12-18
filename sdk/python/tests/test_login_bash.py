@@ -181,5 +181,30 @@ def test_as_given_sends_the_string_exactly_as_given(monkeypatch):
     # The same bodies TypeScript sends for asGiven with envs {} and timeoutMs 1001.
     assert bodies[0] == {"cmd": "exec bash -l -c 'echo hi'", "env": {}, "user": "user", "timeoutMs": 1001}
     assert bodies[1] == {"cmd": "exec bash -l -c 'sleep 1'", "env": {}, "user": "user", "timeoutMs": 1001,
-                         "background": True}
+                         "background": True, "keepStdin": False}
 
+
+def test_a_background_command_keeps_stdin_open_only_with_stdin_true(monkeypatch):
+    """As on E2B: a background command's stdin is /dev/null (a read ends at once) unless stdin=True keeps it open."""
+    keeps = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST" and req.url.path == "/v1/sandboxes":
+            return httpx.Response(201, json=INFO)
+        if req.url.path.endswith("/exec"):
+            body = json.loads(req.content)
+            keeps.append(body.get("keepStdin", "absent"))
+            return httpx.Response(200, json={"pid": 9})
+        return httpx.Response(404, json={"error": {"code": "not_found", "message": req.url.path}})
+
+    def client(self):
+        return httpx.AsyncClient(base_url=self.conn.api_url, transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(A._Http, "client", client)
+
+    async def go():
+        sbx = await AsyncSandbox.create(api_key="odr_x", api_url="https://api.example.test")
+        await sbx.commands.run("read x", background=True, user="user")
+        await sbx.commands.run("read x", background=True, stdin=True, user="user")
+        await sbx.commands.run("read x", background=True, as_given=True, user="user")
+    asyncio.run(go())
+    assert keeps == [False, True, False]

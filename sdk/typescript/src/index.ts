@@ -170,7 +170,7 @@ function rethrowRedacted(err: unknown, values: string[]): never {
         : err.message;
     const message = hasShort ? `request failed (HTTP ${err.status})` : redactClientSecrets(baseMsg, values);
     const fix = hasShort || !err.fix ? undefined : redactClientSecrets(err.fix, values);
-    throw new SandboxError(err.status, err.code, message, {
+    throw apiErrorFor(err.status, err.code, message, {
       ...(fix ? { fix } : {}),
       retryable: err.retryable,
       ...(err.retryAfter !== undefined ? { retryAfter: err.retryAfter } : {}),
@@ -786,7 +786,7 @@ function makeApiError(
   const retryAfter = parseRetryAfterHeader(headers);
   const message = mask ? mask(rawMessage) : rawMessage;
   const fix = rawFix ? (mask ? mask(rawFix) : rawFix) : undefined;
-  return new SandboxError(status, code, message, {
+  return apiErrorFor(status, code, message, {
     ...(fix ? { fix } : {}),
     ...(retryable !== undefined ? { retryable } : {}),
     ...(retryAfter !== undefined ? { retryAfter } : {}),
@@ -805,6 +805,30 @@ const HOST_STOP_FIX =
   "Call again in a minute: a planned restart of the sandbox's host keeps the sandbox and serves it again within about two minutes. If it still answers host_stopping after five minutes, ask the operator whether the host came back.";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * A wait cut short when `signal` aborts (it then rejects with the reason, through `mask` so no secret in it leaves): a
+ * retry's wait never outlives its caller.
+ */
+function pauseOrAbort(
+  signal: AbortSignal | undefined,
+  mask: (err: unknown) => unknown,
+  ms: number,
+): Promise<void> {
+  if (!signal) return sleep(ms).then(() => {});
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(mask(signal.reason));
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(mask(signal.reason));
+    };
+    const t = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 /** Waits ms, or less: an abort of `signal` ends the wait at once (the caller then sees the abort). */
 function pause(ms: number, signal?: AbortSignal): Promise<void> {
@@ -2218,6 +2242,17 @@ export const REDACTED = "[REDACTED]";
 
 const BEARER_TOKEN_RE = /\b(Bearer\s+)([^\s"'<>]+)/gi;
 const ACCESS_TOKEN_RE = /([?&]access_token=)([^&\s"'<>]+)/g;
+/**
+ * Every BlinkVM key wherever text holds one: a sandbox key (`odr_sk_...`), an API key (`odr_...`), a SCIM token
+ * (`scim_...`) and a sandbox key's E2B form (`e2b_` and the key in hex, either letter case). KEY_IN_TEXT in
+ * src/secret-keys.ts, which the service's own logs use.
+ */
+const KEY_IN_TEXT_RE = /(?:odr|scim)_[A-Za-z0-9_-]{32,}|[eE]2[bB]_[0-9A-Fa-f]{40,}/g;
+
+/** `text` with every BlinkVM key in either form (KEY_IN_TEXT_RE) replaced by REDACTED; a non-string as it is. */
+function scrubKeyForms(text: string): string {
+  return typeof text === "string" ? text.replace(KEY_IN_TEXT_RE, REDACTED) : text;
+}
 
 function scrubAuthTokens(text: string): string {
   return text.replace(BEARER_TOKEN_RE, `$1${REDACTED}`).replace(ACCESS_TOKEN_RE, `$1${REDACTED}`);
@@ -2508,6 +2543,15 @@ export class SecretMasker {
           variants.push(crlf);
         }
       }
+      // Each value as it reads once any BlinkVM key inside it is taken out: another masker (the client's), or the
+      // error's own construction, may scrub that key first, and the rest of the value must still be masked whole.
+      for (const cand of [...variants]) {
+        const scrubbed = scrubKeyForms(cand);
+        if (scrubbed !== cand && scrubbed !== REDACTED) {
+          insert(scrubbed);
+          variants.push(scrubbed);
+        }
+      }
       for (const cand of variants) {
         if (cand.length >= 4) {
           const escaped = JSON.stringify(cand).slice(1, -1);
@@ -2571,10 +2615,16 @@ export class SecretMasker {
     return scanMaskText(text, this.#values, this.#firstChars, true).out;
   }
 
-  /** Masks sandbox secrets, auth tokens and bearer/access_token credentials in an error or log string. */
+  /**
+   * Masks sandbox secrets, auth tokens and bearer/access_token credentials in an error or log string, then any BlinkVM
+   * key left in either form: known values first, so a registered secret that holds a key is still masked whole.
+   */
   maskError(text: string): string {
     if (!text) return text;
-    const out = scrubAuthTokens(text);
+    return scrubKeyForms(this.#maskKnown(scrubAuthTokens(text)));
+  }
+
+  #maskKnown(out: string): string {
     if (this.#values.length > 0 && this.#creds.length === 0) {
       return scanMaskText(out, this.#values, this.#firstChars, true).out;
     }
@@ -2597,7 +2647,7 @@ export class SecretMasker {
     const maskedMsg = this.maskError(rawMsg);
     const maskedFix = err.fix ? this.maskError(err.fix) : undefined;
     if (maskedMsg === rawMsg && maskedFix === err.fix) return err;
-    return new SandboxError(err.status, err.code, maskedMsg, {
+    return apiErrorFor(err.status, err.code, maskedMsg, {
       ...(maskedFix ? { fix: maskedFix } : {}),
       retryable: err.retryable,
       ...(err.retryAfter !== undefined ? { retryAfter: err.retryAfter } : {}),
@@ -2717,17 +2767,59 @@ export class SandboxError extends Error {
       scope?: string;
     } = {},
   ) {
-    super(extra.fix ? `${message} Fix: ${extra.fix}` : message);
+    // Whatever made the error (an answer's fields, a name a caller passed), it carries no BlinkVM key in either form.
+    const fix = extra.fix ? scrubKeyForms(extra.fix) : extra.fix;
+    super(fix ? `${scrubKeyForms(message)} Fix: ${fix}` : scrubKeyForms(message));
     this.name = "SandboxError";
     this.status = status;
-    this.code = code;
-    if (extra.fix) this.fix = extra.fix;
+    this.code = scrubKeyForms(code);
+    if (fix) this.fix = fix;
     if (extra.retryAfter !== undefined) this.retryAfter = extra.retryAfter;
     if (extra.pid !== undefined) this.pid = extra.pid;
     if (extra.seq !== undefined) this.seq = extra.seq;
-    if (extra.scope) this.scope = extra.scope;
+    if (extra.scope) this.scope = scrubKeyForms(extra.scope);
     this.retryable = extra.retryable ?? (status === 429 || status >= 500);
   }
+}
+
+/** The command that prints a trial's claim link, as an agent runs it. */
+export const TRIAL_CLAIM_COMMAND = "npx -y @blinkdotnew/blinkvm claim";
+
+/**
+ * A free trial's key was refused: its sandbox-minutes are used up (402 `trial_compute_exhausted`), it ended (410
+ * `trial_expired`), it was claimed (409 `trial_claimed`), it asked for something trials do not run (403
+ * `trial_feature_unavailable`), trials are full (503 `trial_capacity`), or no new trial can start (`trials_paused`,
+ * `trials_daily_limit`). `fix` says what to do; `claimCommand`
+ * prints the link that keeps the team and lifts the limits.
+ */
+export class TrialError extends SandboxError {
+  readonly claimCommand = TRIAL_CLAIM_COMMAND;
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    extra: ConstructorParameters<typeof SandboxError>[3] = {},
+  ) {
+    super(status, code, message, extra);
+    this.name = "TrialError";
+  }
+}
+
+/** True for a free trial's refusal codes: `trial_*` (one trial) and `trials_*` (new trials, such as `trials_paused`). */
+export function isTrialCode(code: string | undefined): boolean {
+  return code !== undefined && (code.startsWith("trial_") || code.startsWith("trials_"));
+}
+
+/** The error class for an API error code: TrialError for `trial_*` and `trials_*` codes, else SandboxError. */
+export function apiErrorFor(
+  status: number,
+  code: string,
+  message: string,
+  extra: ConstructorParameters<typeof SandboxError>[3] = {},
+): SandboxError {
+  return isTrialCode(code)
+    ? new TrialError(status, code, message, extra)
+    : new SandboxError(status, code, message, extra);
 }
 
 export interface ClientOptions {
@@ -2789,6 +2881,10 @@ const env = (k: string): string | undefined =>
 export const CLI_CONFIG_DIR = "blinkvm";
 /** The hosted API, used when a hosted key (BLINK_SANDBOX_API_KEY or `apiKey`) comes with no URL. */
 export const HOSTED_API_URL = "https://api.blinkvm.dev";
+/** The error a client with no key anywhere throws: where a key comes from, hosted first. */
+const NO_KEY_MESSAGE =
+  "No BlinkVM API key. Fix: create a key at https://app.blinkvm.dev/app/keys and set BLINK_SANDBOX_API_KEY (or pass apiKey), " +
+  `or run \`npx -y @blinkdotnew/blinkvm login\` (one Approve click in the browser). A self-hosted controller also needs BLINK_SANDBOX_URL.`;
 /** Folders the CLI saved its login in under earlier names (sdk-v0.1.0 shipped as blink-sandbox), read as a fallback. */
 const OLD_CLI_CONFIG_DIRS = ["blink-sandbox"];
 
@@ -2958,7 +3054,7 @@ pidf=/run/e2b-start.pid
 __odr_boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 running() { if [ -n "$__odr_boot" ] && [ "$(cat /run/e2b-start.boot 2>/dev/null)" != "$__odr_boot" ]; then return 1; fi; p=$(cat "$pidf" 2>/dev/null) || return 1; kill -0 "$p" 2>/dev/null || return 1; st=$(cat "/proc/$p/stat" 2>/dev/null) || return 0; st=\${st##*) }; [ "\${st%% *}" != Z ]; }
 cd "$(cat /etc/e2b/workdir 2>/dev/null || echo /)" 2>/dev/null || cd /
-${startCmd ? `if ! running; then rm -f /run/e2b-golden-started; setsid ${run(startCmd)} >/var/log/blinkvm-start.log 2>&1 </dev/null & echo $! > "$pidf"; cat /proc/sys/kernel/random/boot_id > /run/e2b-start.boot 2>/dev/null || true; fi` : ":"}
+${startCmd ? `if ! running; then rm -f /run/e2b-golden-started; __odr_dfl=; [ ! -e /run/odr-default-signals ] || __odr_dfl='/usr/local/bin/blink-guest default-signals'; setsid $__odr_dfl ${run(startCmd)} >/var/log/blinkvm-start.log 2>&1 </dev/null & echo $! > "$pidf"; cat /proc/sys/kernel/random/boot_id > /run/e2b-start.boot 2>/dev/null || true; fi` : ":"}
 if [ -e /run/e2b-golden-started ] && [ -n "$__odr_boot" ] && [ "$(cat /run/e2b-start.boot 2>/dev/null)" = "$__odr_boot" ]; then exit 0; fi
 i=0
 until ${run(readyCommand(ready))} >/dev/null 2>&1; do
@@ -3160,13 +3256,11 @@ export class SandboxClient {
       saved?.url ??
       (opts.apiKey || env("BLINK_SANDBOX_API_KEY") ? HOSTED_API_URL : undefined);
     const key = opts.apiKey ?? env("BLINK_SANDBOX_API_KEY") ?? env("SANDBOX_API_KEY") ?? saved?.token;
+    // No key at all is a new user of the hosted service: say how to get a key, not how to point at a controller.
+    if (!key) throw new Error(NO_KEY_MESSAGE);
     if (!base)
       throw new Error(
-        `No controller URL. Fix: pass baseUrl, set BLINK_SANDBOX_URL, or run \`${CLI_CONFIG_DIR} login\`.`,
-      );
-    if (!key)
-      throw new Error(
-        `No team token. Fix: pass apiKey, set BLINK_SANDBOX_API_KEY, or run \`${CLI_CONFIG_DIR} login\`.`,
+        "No controller URL for this key. Fix: set BLINK_SANDBOX_URL to your self-hosted controller (or pass baseUrl); a hosted key goes in BLINK_SANDBOX_API_KEY.",
       );
     this.baseUrl = base.replace(/\/+$/, "");
     let baseOrigin = "";
@@ -3746,7 +3840,11 @@ export class SandboxClient {
     for (let attempt = 0; attempt <= retries; attempt++) {
       wireAttempt++;
       if (attempt > 0 && !sleptRetryAfter && !retryImmediately)
-        await sleep(Math.min(8000, 250 * 2 ** attempt) * (0.5 + Math.random()));
+        await pauseOrAbort(
+          opts.signal,
+          (e) => this._maskThrown(e),
+          Math.min(8000, 250 * 2 ** attempt) * (0.5 + Math.random()),
+        );
       sleptRetryAfter = false;
       retryImmediately = false;
       const attemptHeaders =
@@ -3754,6 +3852,8 @@ export class SandboxClient {
           ? { ...headers, "Idempotency-Attempt": String(wireAttempt) }
           : headers;
       let res: Response;
+      // Never sent once its caller gave up (an abort, a run's deadline), whatever wait came before.
+      if (opts.signal?.aborted) throw this._maskThrown(opts.signal.reason);
       try {
         res = await effectiveFetch(full, {
           method: opts.method ?? (body === undefined ? "GET" : "POST"),
@@ -3768,7 +3868,7 @@ export class SandboxClient {
         // A host whose daemon is between its stop and its restart refuses connections: still the same stop.
         if (stopUntil) {
           if (Date.now() >= stopUntil) throw this._maskThrown(hostStopError(stopFields, HOST_STOP_WAIT_MS));
-          await sleep(stopWait(null, stopTries++, stopUntil));
+          await pauseOrAbort(opts.signal, (e) => this._maskThrown(e), stopWait(null, stopTries++, stopUntil));
           attempt--;
         } else if (attempt === 0 && retries > 0 && isStaleSocketError(err)) {
           // Stale pooled keep-alive socket dropped by peer/NAT: reconnect immediately without 250-750 ms backoff.
@@ -3803,14 +3903,18 @@ export class SandboxClient {
         stopFields = e;
         stopUntil ||= Date.now() + HOST_STOP_WAIT_MS;
         if (Date.now() >= stopUntil) throw this._maskThrown(hostStopError(e, HOST_STOP_WAIT_MS));
-        await sleep(stopWait(res, stopTries++, stopUntil));
+        await pauseOrAbort(opts.signal, (e) => this._maskThrown(e), stopWait(res, stopTries++, stopUntil));
         attempt--;
         continue;
       }
       if ((res.status === 502 || res.status === 503) && retries > 0 && RESET_CODES.has(e?.code ?? "")) {
         resetUntil ||= Date.now() + this.reattachBudgetMs;
         if (Date.now() < resetUntil) {
-          await sleep(Math.min(reattachWait(resetTries++), resetUntil - Date.now()));
+          await pauseOrAbort(
+            opts.signal,
+            (e) => this._maskThrown(e),
+            Math.min(reattachWait(resetTries++), resetUntil - Date.now()),
+          );
           attempt--;
           lastErr = new SandboxError(
             res.status,
@@ -3846,7 +3950,7 @@ export class SandboxClient {
         }
         const ra = parseRetryAfterHeader(res.headers);
         if (ra !== undefined && ra > 0) {
-          await sleep(Math.min(ra, 30) * 1000);
+          await pauseOrAbort(opts.signal, (e) => this._maskThrown(e), Math.min(ra, 30) * 1000);
           sleptRetryAfter = true;
         }
         lastErr = makeApiError(res.status, e, "retry", text, (s) => this._maskErrorText(s), res.headers);
@@ -5310,11 +5414,16 @@ export class Sandbox {
       body?: Record<string, unknown>;
       headers?: Record<string, string>;
       idempotent?: boolean;
+      signal?: AbortSignal;
     } = {},
   ) {
+    // A call its caller gave up on sends nothing: no session renewal, no host call.
+    init.signal?.throwIfAborted();
     const hostUrl = await this.requireHostUrl();
+    init.signal?.throwIfAborted();
     const s = await this.client._hostSession();
     if (!s) throw new SandboxError(503, "host_unavailable", "the host session could not be renewed");
+    init.signal?.throwIfAborted();
     return this.client._host<T>(s, hostUrl, `/v1/sandboxes/${this.id}${path}`, init);
   }
 
@@ -6015,13 +6124,20 @@ export class Sandbox {
     return { reconnect: this.client.reconnect, budgetMs: this.client.reattachBudgetMs };
   }
 
-  /** Starts a background process; read its output, write its stdin, or kill it through the handle. */
+  /**
+   * Starts a background process; read its output, write its stdin, or kill it through the handle. `keepStdin: false`
+   * gives it /dev/null for stdin, so a read ends at once (E2B's default); by default stdin stays open for writeStdin.
+   */
   async spawn(
     cmd: string | string[],
-    opts: Omit<ExecOptions, "onStdout" | "onStderr"> & { tag?: string } = {},
+    opts: Omit<ExecOptions, "onStdout" | "onStderr"> & { tag?: string; keepStdin?: boolean } = {},
   ): Promise<Process> {
     const r = await this.dpJson<{ pid: number }>("/exec", {
-      body: this.execBody(cmd, opts, { background: true, tag: opts.tag }),
+      body: this.execBody(cmd, opts, {
+        background: true,
+        tag: opts.tag,
+        ...(opts.keepStdin !== undefined ? { keepStdin: opts.keepStdin } : {}),
+      }),
     });
     return new Process(this, r.pid);
   }
@@ -6033,13 +6149,18 @@ export class Sandbox {
    */
   async _spawnStream(
     cmd: string | string[],
-    opts: Omit<ExecOptions, "onStdout" | "onStderr"> & { tag?: string; reconnect?: boolean } = {},
+    opts: Omit<ExecOptions, "onStdout" | "onStderr"> & {
+      tag?: string;
+      reconnect?: boolean;
+      keepStdin?: boolean;
+    } = {},
   ): Promise<{ process: Process; events: AsyncGenerator<ExecEvent> }> {
     const reconnect = opts.reconnect ?? this.client.reconnect;
     const callId = reconnect ? newCallId() : undefined;
     const body = this.execBody(cmd, opts, {
       background: true,
       ...(opts.tag ? { tag: opts.tag } : {}),
+      ...(opts.keepStdin !== undefined ? { keepStdin: opts.keepStdin } : {}),
       ...(callId ? { callId } : {}),
     });
     const events = this._events({ body, callId, reconnect, signal: opts.signal });
@@ -6430,6 +6551,8 @@ export class Sandbox {
       wait?: boolean;
       copySecrets?: boolean;
       idempotencyKey?: string;
+      /** Ends the call (through the controller) when it aborts. */
+      signal?: AbortSignal;
     } = {},
   ): Promise<Sandbox> {
     if (this.path === "host") {
@@ -6448,7 +6571,12 @@ export class Sandbox {
         serverMs?: number;
         expiresAt?: string;
         timings?: Record<string, number>;
-      }>("/fork", { method: "POST", body, idempotent: false });
+      }>("/fork", {
+        method: "POST",
+        body,
+        idempotent: false,
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      });
       const now = new Date().toISOString();
       const template = r.template || this.info.image.replace(/^template:/, "");
       const info: SandboxInfo = {
@@ -6478,7 +6606,7 @@ export class Sandbox {
       };
       return new Sandbox(this.client, info, this.hostUrl);
     }
-    const { idempotencyKey = crypto.randomUUID(), ...bodyOpts } = opts;
+    const { idempotencyKey = crypto.randomUUID(), signal, ...bodyOpts } = opts;
     const childMasker = bodyOpts.copySecrets && !this.#masker.empty ? this.#masker.clone() : undefined;
     const key = this.client._apiKey();
     const rawInfo = await this.client.json<SandboxInfo>(
@@ -6488,6 +6616,7 @@ export class Sandbox {
         body: bodyOpts,
         headers: { "Idempotency-Key": idempotencyKey },
         idempotent: true,
+        ...(signal ? { signal } : {}),
       },
       key,
     );

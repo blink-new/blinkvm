@@ -12,6 +12,11 @@ Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Quickstart: https://blinkvm
 pip install blinkvm
 ```
 
+**No key yet?** Run `blinkvm init` (or `uvx blinkvm init`) in your project. With no account it creates a free trial, saves the key as
+`BLINK_SANDBOX_API_KEY` in the git-ignored `.env.local` (the key is never printed) and prints a link that keeps the
+team. With an account, `blinkvm init --login` prints a link where you click Approve, and saves that key instead. A trial's
+refusals (minutes used up, ended, claimed, new trials paused) raise `TrialError`, whose `fix` says what to run and whose `claim_command` is `blinkvm claim`.
+
 Get an API key in the [console](https://app.blinkvm.dev/app/keys) ([how](https://blinkvm.dev/docs/api-keys/)), or from a
 terminal or coding agent with three HTTPS calls, no browser and nothing to install:
 
@@ -31,7 +36,26 @@ save a card with no charge). Then set the key:
 export BLINK_SANDBOX_API_KEY=odr_sk_...
 ```
 
-## Quick start
+## Run code an AI wrote
+
+One call runs the code and answers with its output, its result and any error. Code that raises an exception doesn't
+make `run_code` raise: the error comes back with its `name`, `value` and `traceback`. This sandbox has no internet
+access, a run stops after 30 seconds, and the sandbox is deleted after 2 minutes even if your program never deletes it.
+
+```python
+from blinkvm import Sandbox
+
+with Sandbox.create("code-interpreter-v1", allow_internet_access=False, timeout=120) as sbx:
+    execution = sbx.run_code("x = 6 * 7\nprint(x)", timeout=30)
+    print("".join(execution.logs.stdout), end="")  # 42
+    if execution.error:  # a raised exception, or a run past 30 seconds, as data
+        raise SystemExit(execution.error.traceback or execution.error.value)
+```
+
+The sandbox keeps the kernel's variables and imports between calls, as in a notebook; `run_code` also runs JavaScript,
+TypeScript, R, Java and Bash: https://blinkvm.dev/docs/sandboxes/templates/code-interpreter/.
+
+## Run commands
 
 ```python
 from blinkvm import Sandbox
@@ -80,14 +104,6 @@ a machine (not a microVM), a key without the `read` scope, or an image without `
 Pass `user` to choose, such as
 `user="root"`; the native client (`blinkvm.SandboxClient`) and the REST API still run calls that name no user as root.
 
-## Run code an AI wrote
-
-```python
-with Sandbox.create(allow_internet_access=False, timeout=120) as sbx:
-    sbx.files.write("/tmp/main.py", "x = 6 * 7\nprint(x)")
-    print(sbx.commands.run("python3 /tmp/main.py", timeout=30).stdout)  # 42; raises on a non-zero exit
-```
-
 ## What it does
 
 - **Lifecycle:** `Sandbox.create`, `Sandbox.connect(id)` (resumes a paused one), `Sandbox.list(query=SandboxQuery(metadata=...))`,
@@ -114,8 +130,10 @@ with Sandbox.create(allow_internet_access=False, timeout=120) as sbx:
 - **Code interpreter:** `sbx.run_code("df.describe()")` on the `code-interpreter-v1` template returns text, HTML and
   charts.
 - **Errors:** `CommandExitException`, `TimeoutException`, `SandboxNotFoundException`, `FileNotFoundException`,
-  `AuthenticationException`, `RateLimitException` (with `ConcurrencyLimitException` at the team's concurrent-sandbox limit) and more, each a `SandboxError` with `status`, `code`, `fix` and
-  `retryable`. Transient failures are retried.
+  `AuthenticationException`, `RateLimitException` (with `ConcurrencyLimitException` at the team's concurrent-sandbox limit),
+  `PaymentRequiredException` (a team that needs a card or credit first; its message starts with the billing link) and
+  more, each a `SandboxError` with `status`, `code`, `fix` and `retryable`. Transient failures are retried. A traceback
+  ends at your own line: the SDK's internal frames are left out.
 
 ## The lower-level client: `SandboxClient`
 

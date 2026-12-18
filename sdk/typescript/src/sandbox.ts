@@ -632,6 +632,65 @@ async function sizeFor(client: SandboxClient, cpu?: number, mem?: number): Promi
 // Sandbox
 // ------------------------------------------------------------------------------------------------------------------
 
+/**
+ * Waits (ms) before each new ask of one fork: about 7.5 seconds in all. A fork refused because a network change of its
+ * parent holds the parent's network lock (409 network_change_in_progress, refused before anything is made) is asked
+ * again as a new fork (a new Idempotency-Key). One whose outcome is unknown (409 idempotency_in_progress, a timeout, 429,
+ * 5xx, a lost answer) is asked again with the same key, so the controller answers what that fork made and never makes a
+ * second. A key's answer is kept 24 h (far past these asks) and among the controller's newest 50,000: a key evicted by
+ * that cap meanwhile could make a second child.
+ */
+export const FORK_RETRY_DELAYS_MS: readonly number[] = [250, 500, 1000, 2000, 4000];
+
+/** How a failed ask of one fork goes on: as a new fork, again with the same key, or not at all. */
+export function forkRetry(err: unknown): "new" | "same" | "final" {
+  if (!(err instanceof SandboxError)) return "same";
+  if (err.status === 409)
+    return err.code === "network_change_in_progress"
+      ? "new"
+      : err.code === "idempotency_in_progress"
+        ? "same"
+        : "final";
+  return err.status === 408 || err.status === 429 || err.status >= 500 || err.status === 0 ? "same" : "final";
+}
+
+/**
+ * What a fork run that a timeout or an abort cut short carries: `forks`, the sandboxes it made, and `pendingKey`, the
+ * Idempotency-Key of the fork it was waiting on when it stopped. That fork may have been made: ask
+ * `Sandbox.fork(parentId, { count: 1, idempotencyKey: pendingKey })` to get it (the controller answers what that key
+ * made, or makes it once).
+ */
+export interface ForkInterrupted {
+  forks: Sandbox[];
+  pendingKey?: string;
+}
+
+/** `count` for fork: a whole number from 1 (1 with an `idempotencyKey`), checked before anything is sent. */
+function forkCount(count: unknown, idempotencyKey?: unknown): number {
+  const n = count === undefined ? 1 : count;
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1)
+    throw new InvalidArgumentError(`count must be a whole number from 1, got ${String(count)}`);
+  if (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" || !idempotencyKey || n !== 1))
+    throw new InvalidArgumentError("idempotencyKey names one fork: send it with count 1 (or no count)");
+  return n;
+}
+
+/** A wait that ends early, rejecting, when `signal` aborts. */
+function waitOrAbort(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(signal.reason);
+    };
+    const t = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export class Sandbox {
   /** The sandbox's id. */
   readonly sandboxId: string;
@@ -1051,8 +1110,16 @@ export class Sandbox {
   static async fork<S extends typeof Sandbox>(
     this: S,
     sandboxId: string,
-    opts: ConnectionOpts & { count?: number; timeoutMs?: number; metadata?: Record<string, string> } = {},
+    opts: ConnectionOpts & {
+      count?: number;
+      timeoutMs?: number;
+      metadata?: Record<string, string>;
+      idempotencyKey?: string;
+    } = {},
   ): Promise<Array<InstanceType<S> | Error>> {
+    // Checked before anything is sent, the parent's read included.
+    forkCount(opts.count, opts.idempotencyKey);
+    opts.signal?.throwIfAborted();
     const sbx = await (this as typeof Sandbox).connectQuiet(sandboxId, opts);
     return sbx.fork(opts) as Promise<Array<InstanceType<S> | Error>>;
   }
@@ -1204,25 +1271,93 @@ export class Sandbox {
     return new SnapshotPaginator({ ...this._r.conn, ...opts, sandboxId: this.sandboxId });
   }
 
-  /** New sandboxes from this one's current files and memory. */
+  /**
+   * New sandboxes from this one's current files and memory, one after another (a fork holds its parent's network lock
+   * while it copies the parent, so forks sent together would refuse each other). Each entry is a sandbox, or the error
+   * that stopped it: the first fork that fails for good ends the run, and the ones after it get the same error, unsent.
+   * `requestTimeoutMs` bounds the whole run and `signal` ends it: either rejects at once, its error a ForkInterrupted
+   * (`forks` made, and `pendingKey` for a fork that may have been made). `idempotencyKey` (count 1) asks for the fork that
+   * key made, such as a `pendingKey`. FORK_RETRY_DELAYS_MS says how one fork is asked again.
+   */
   async fork(
-    opts: { count?: number; timeoutMs?: number; metadata?: Record<string, string> } = {},
+    opts: {
+      count?: number;
+      timeoutMs?: number;
+      metadata?: Record<string, string>;
+      idempotencyKey?: string;
+    } & CallLimits = {},
   ): Promise<Array<this | Error>> {
-    const n = Math.max(1, opts.count ?? 1);
+    const n = forkCount(opts.count, opts.idempotencyKey);
     const ctor = this.constructor as new (n: NativeSandbox, r: Resolved, o: { autoResume?: boolean }) => this;
-    return Promise.all(
-      Array.from({ length: n }, async () => {
+    const ms = opts.requestTimeoutMs;
+    const ctl = new AbortController();
+    const timer = ms
+      ? setTimeout(
+          () =>
+            ctl.abort(
+              new SandboxError(
+                408,
+                "request_timeout",
+                `fork did not finish within ${ms} ms (requestTimeoutMs)`,
+                {
+                  retryable: true,
+                },
+              ),
+            ),
+          ms,
+        )
+      : undefined;
+    const signal = opts.signal ? AbortSignal.any([opts.signal, ctl.signal]) : ctl.signal;
+    // Through a host directly there is no Idempotency-Key: only a refusal made before the fork is asked again.
+    const keyed = this.native.path !== "host";
+    // The key of a fork whose outcome is not known yet (sent, no final answer): what a cut-short run hands back.
+    let pending: string | undefined;
+    const one = async (first: string | undefined): Promise<this | Error> => {
+      let key = first ?? crypto.randomUUID();
+      for (let i = 0; ; i++) {
+        signal.throwIfAborted();
+        pending = keyed ? key : undefined;
         try {
           const child = await this.native.fork({
             ...(opts.timeoutMs ? { ttlSeconds: timeoutSecs(opts.timeoutMs) } : {}),
             ...(opts.metadata ? { labels: labelsOf(opts.metadata) } : {}),
+            idempotencyKey: key,
+            signal,
           });
+          pending = undefined;
           return new ctor(child, this._r, { autoResume: this._autoResume });
         } catch (err) {
-          return mapError(err, "sandbox") as Error;
+          if (signal.aborted) throw signal.reason;
+          const how = forkRetry(err);
+          // A refusal for good, or one made before anything (the lock): nothing of this key is left to find.
+          if (how !== "same") pending = undefined;
+          const wait = FORK_RETRY_DELAYS_MS[i];
+          if (wait === undefined || how === "final" || (how === "same" && !keyed))
+            return mapError(err, "sandbox") as Error;
+          if (how === "new") key = crypto.randomUUID();
+          await waitOrAbort(wait, signal);
         }
-      }),
-    );
+      }
+    };
+    const out: Array<this | Error> = [];
+    try {
+      while (out.length < n) {
+        const r = await one(out.length === 0 ? opts.idempotencyKey : undefined);
+        if (r instanceof Error) {
+          while (out.length < n) out.push(r);
+          break;
+        }
+        out.push(r);
+      }
+      return out;
+    } catch (err) {
+      const e = mapError(err, "sandbox") as Error & ForkInterrupted;
+      e.forks = out.filter((x) => !(x instanceof Error)) as Sandbox[];
+      if (pending) e.pendingKey = pending;
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async getInfo(limits: CallLimits = {}): Promise<SandboxInfo> {
@@ -1281,7 +1416,7 @@ export class Sandbox {
     // The server interrupts the kernel at timeoutMs; this only backstops a server that never answers.
     const timer = opts.timeoutMs ? setTimeout(() => ctl.abort(), opts.timeoutMs + 15_000) : undefined;
     const signal = opts.signal ? AbortSignal.any([ctl.signal, opts.signal]) : ctl.signal;
-    const exec: Execution = { results: [], logs: { stdout: [], stderr: [] }, executionCount: undefined };
+    const exec = newExecution();
     try {
       const res = await this.call(() =>
         this.native.ports.fetch(CODE_PORT, "/execute", {
@@ -1648,11 +1783,34 @@ export class Result {
   }
 }
 
+/** What a cell wrote to stdout and stderr, in the chunks it wrote them (newlines kept: `stdout.join("")`). */
+export type Logs = { stdout: string[]; stderr: string[] };
+
+/** What runCode answers: the cell's results, its output, its error and its execution count. */
 export interface Execution {
+  /** The cell's own value (isMainResult) and everything it displayed, such as a chart or a table. */
   results: Result[];
-  logs: { stdout: string[]; stderr: string[] };
+  logs: Logs;
+  /** The error the code raised, or TimeoutError, KernelDied or Restarted; absent when the cell ran to its end. */
   error?: ExecutionError;
   executionCount: number | undefined;
+  /** The text of the cell's own value (the first result marked isMainResult); undefined when the cell has none. */
+  readonly text?: string | undefined;
+}
+
+/**
+ * An empty Execution whose `text` reads its main result. `text` is not enumerable, so JSON, spreads and
+ * Object.keys show only results, logs, executionCount and (once set) error.
+ */
+function newExecution(): Execution {
+  const exec: Execution = { results: [], logs: { stdout: [], stderr: [] }, executionCount: undefined };
+  return Object.defineProperty(exec, "text", {
+    get(this: Execution) {
+      return this.results.find((r) => r.isMainResult)?.text;
+    },
+    enumerable: false,
+    configurable: true,
+  });
 }
 
 async function codeServerError(res: Response): Promise<SandboxError> {
@@ -1938,6 +2096,15 @@ function deadline(opts: CallLimits): () => CallLimits {
   };
 }
 
+/** E2B's answer to a mkdir over a file (envd's InvalidArgument). */
+function notDirectory(path: string): InvalidArgumentError {
+  return new InvalidArgumentError(
+    `path already exists but it is not a directory: ${path}`,
+    400,
+    "not_directory",
+  );
+}
+
 /** The sandbox refused a file call because its user may not do it (EACCES or EPERM in the guest). */
 function deniedToUser(err: unknown): boolean {
   return err instanceof SandboxError && err.code === "permission_denied";
@@ -2116,8 +2283,10 @@ export class Filesystem {
       try {
         const info = await this.getInfo(path, { ...opts, ...limits() });
         if (info.type === FileType.DIR) return false;
+        if (info.type === FileType.FILE) throw notDirectory(path);
       } catch (err) {
-        if (!(err instanceof FileNotFoundError)) throw err;
+        // A deleted sandbox (which also matches FileNotFoundError) fails the call here, not as a missing folder.
+        if (err instanceof SandboxNotFoundError || !(err instanceof FileNotFoundError)) throw err;
       }
     }
     const user = await this.#s._user(opts.user, limits());
@@ -2138,14 +2307,29 @@ export class Filesystem {
     try {
       r = await mkdir(user);
     } catch (err) {
+      // A host from before not_directory answers a file in the way as already_exists: a parents mkdir meets
+      // EEXIST only there, since an existing folder is no error.
+      if (err instanceof SandboxError && err.status === 409 && err.code === "already_exists")
+        throw notDirectory(path);
       // For the default user where it may not make one (under a root folder): made as root, each new folder the
       // user's (the controller's MKDIRS), as E2B makes it; as root, as before, by a key that cannot run that.
       if (!(!opts.user && user && user !== "root" && deniedToUser(err))) throw err;
       const code = await this.#s._asRoot(MKDIRS_AS_OWNER, [path, user], limits());
-      if (code === 13) throw err;
+      if (code === 13) {
+        // Root could not make it either: a file in the way (root sees it where the user could not) is not_directory.
+        const info = await this.getInfo(path, { ...opts, ...limits() }).catch(() => null);
+        if (info && info.type !== FileType.DIR) throw notDirectory(path);
+        throw err;
+      }
       if (code === 0) return true;
       if (code !== null) throw scriptFailed("make", path, code);
-      r = await mkdir(undefined);
+      try {
+        r = await mkdir(undefined);
+      } catch (e) {
+        if (e instanceof SandboxError && e.status === 409 && e.code === "already_exists")
+          throw notDirectory(path);
+        throw e;
+      }
     }
     if (typeof r?.created === "boolean") {
       this.#mkdirReportsCreated = true;
@@ -2288,7 +2472,11 @@ export interface CommandStartOpts extends CommandRequestOpts {
   envs?: Record<string, string>;
   onStdout?: (data: string) => void | Promise<void>;
   onStderr?: (data: string) => void | Promise<void>;
-  /** Keep stdin open for sendStdin (background commands always take stdin). */
+  /**
+   * Keep a background command's stdin open for sendStdin. Default false, as on E2B: its stdin is /dev/null, so a read
+   * ends at once instead of waiting until the timeout. A caller that sends input to a background command passes
+   * `stdin: true` (hosts from before this option keep stdin open either way).
+   */
   stdin?: boolean;
   /** Kill the command after this long (default 60 000; 0: never). */
   timeoutMs?: number;
@@ -2424,10 +2612,11 @@ export class Commands {
       ...(timeoutMs ? { timeoutMs } : {}),
       ...(opts.signal ? { signal: opts.signal } : {}),
     };
+    const keepStdin = opts.stdin === true;
     if (opts.asGiven) {
       if (opts.background) {
         const p = await this.#s.call(() =>
-          this.#s.native.spawn(cmd, { ...base, ...(opts.tag ? { tag: opts.tag } : {}) }),
+          this.#s.native.spawn(cmd, { ...base, keepStdin, ...(opts.tag ? { tag: opts.tag } : {}) }),
         );
         return new CommandHandle(this.#s, p, opts);
       }
@@ -2449,6 +2638,7 @@ export class Commands {
           inLoginBash(cmd, opts.envs, (c) =>
             this.#s.native._spawnStream(c, {
               ...base,
+              keepStdin,
               ...(opts.tag ? { tag: opts.tag } : {}),
               signal: streamSignal,
             }),
@@ -2458,7 +2648,7 @@ export class Commands {
       }
       const p = await this.#s.call(() =>
         inLoginBash(cmd, opts.envs, (c) =>
-          this.#s.native.spawn(c, { ...base, ...(opts.tag ? { tag: opts.tag } : {}) }),
+          this.#s.native.spawn(c, { ...base, keepStdin, ...(opts.tag ? { tag: opts.tag } : {}) }),
         ),
       );
       return new CommandHandle(this.#s, p, opts);

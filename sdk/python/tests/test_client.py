@@ -1365,6 +1365,14 @@ def test_a_hosted_key_with_no_url_uses_the_hosted_api(tmp_path, monkeypatch) -> 
     monkeypatch.setenv("SANDBOX_API_KEY", "t_self_hosted")
     with pytest.raises(ValueError, match="No controller URL"):
         _client._Config(None, None, "never", 0, 5)
+    # No key anywhere is a new hosted user: the error says where a key comes from, never "No controller URL".
+    monkeypatch.delenv("SANDBOX_API_KEY")
+    with pytest.raises(ValueError) as ei:
+        _client._Config(None, None, "never", 0, 5)
+    msg = str(ei.value)
+    assert msg.startswith("No BlinkVM API key. Fix: ") and "No controller URL" not in msg
+    for want in ("BLINK_SANDBOX_API_KEY", "https://app.blinkvm.dev/app/keys", "npx -y @blinkdotnew/blinkvm login"):
+        assert want in msg
 
 
 def test_saved_login_falls_back_to_the_old_cli_folder(tmp_path, monkeypatch):

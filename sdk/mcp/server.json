@@ -3,14 +3,19 @@
   "name": "dev.blinkvm/sandbox",
   "title": "BlinkVM sandboxes",
   "description": "Create BlinkVM sandboxes, run commands, edit files and open preview URLs from any MCP client.",
-  "version": "1.0.4",
+  "version": "1.0.8",
+  "repository": {
+    "url": "https://github.com/blink-new/blinkvm",
+    "source": "github",
+    "subfolder": "sdk/mcp"
+  },
   "websiteUrl": "https://blinkvm.dev/docs/mcp/",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@blinkdotnew/blinkvm-mcp",
-      "version": "1.0.4",
+      "version": "1.0.8",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

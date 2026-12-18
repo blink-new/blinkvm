@@ -1,6 +1,6 @@
 {
   "name": "@blinkdotnew/blinkvm",
-  "version": "1.0.4",
+  "version": "1.0.8",
   "description": "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum. The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the blinkvm CLI.",
   "license": "Apache-2.0",
   "type": "module",
@@ -45,12 +45,12 @@
     "blinkvm": "bin/blinkvm.cjs"
   },
   "optionalDependencies": {
-    "@blinkdotnew/blinkvm-cli-darwin-arm64": "1.0.4",
-    "@blinkdotnew/blinkvm-cli-darwin-x64": "1.0.4",
-    "@blinkdotnew/blinkvm-cli-linux-x64": "1.0.4",
-    "@blinkdotnew/blinkvm-cli-linux-arm64": "1.0.4",
-    "@blinkdotnew/blinkvm-cli-win32-x64": "1.0.4",
-    "@blinkdotnew/blinkvm-cli-win32-arm64": "1.0.4"
+    "@blinkdotnew/blinkvm-cli-darwin-arm64": "1.0.8",
+    "@blinkdotnew/blinkvm-cli-darwin-x64": "1.0.8",
+    "@blinkdotnew/blinkvm-cli-linux-x64": "1.0.8",
+    "@blinkdotnew/blinkvm-cli-linux-arm64": "1.0.8",
+    "@blinkdotnew/blinkvm-cli-win32-x64": "1.0.8",
+    "@blinkdotnew/blinkvm-cli-win32-arm64": "1.0.8"
   },
   "publishConfig": {
     "access": "public"

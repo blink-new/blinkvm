@@ -4,13 +4,19 @@ Isolated Linux microVMs for AI agents. Create one in under a second, run command
 write files, open terminals and preview URLs, pause with memory and resume, snapshot and fork, and build templates in
 code. No dependencies; Node 22+, Bun, Deno, browsers and Workers. The package also has the `blinkvm` command line.
 
-Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Quickstart: https://blinkvm.dev/docs/sandboxes/quickstart/
+Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Quickstart: https://blinkvm.dev/docs/sandboxes/quickstart/ ·
+Source: https://github.com/blink-new/blinkvm/tree/main/sdk/typescript
 
 ## Install
 
 ```sh
 npm install @blinkdotnew/blinkvm
 ```
+
+**No key yet?** Run `npx -y @blinkdotnew/blinkvm init` in your project. With no account it creates a free trial, saves the key as
+`BLINK_SANDBOX_API_KEY` in the git-ignored `.env.local` (the key is never printed) and prints a link that keeps the
+team. With an account, `npx -y @blinkdotnew/blinkvm init --login` prints a link where you click Approve, and saves that key instead. A trial's
+refusals (minutes used up, ended, claimed, new trials paused) raise `TrialError`, whose `fix` says what to run and whose `claimCommand` is `npx -y @blinkdotnew/blinkvm claim`.
 
 Get an API key in the [console](https://app.blinkvm.dev/app/keys) ([how](https://blinkvm.dev/docs/api-keys/)), or from a
 terminal or coding agent with three HTTPS calls, no browser and nothing to install:
@@ -31,7 +37,33 @@ save a card with no charge). Then set the key:
 export BLINK_SANDBOX_API_KEY=odr_sk_...
 ```
 
-## Quick start
+## Run code an AI wrote
+
+One call runs the code and answers with its output, its result and any error. Code that raises doesn't throw: the error
+comes back with its `name`, `value` and `traceback`. This sandbox has no internet access, a run stops after 30
+seconds, and the sandbox is deleted after 2 minutes even if your program never deletes it.
+
+```ts
+import { Sandbox } from "@blinkdotnew/blinkvm";
+
+const sbx = await Sandbox.create("code-interpreter-v1", { allowInternetAccess: false, timeoutMs: 120_000 });
+try {
+  const execution = await sbx.runCode("x = 6 * 7\nprint(x)", { timeoutMs: 30_000 });
+  console.log(execution.logs.stdout.join("")); // 42
+  // A raised exception, or a run past 30 seconds, comes back as data.
+  if (execution.error) {
+    console.error(execution.error.traceback || execution.error.value);
+    process.exitCode = 1;
+  }
+} finally {
+  await sbx.kill();
+}
+```
+
+The sandbox keeps the kernel's variables and imports between calls, as in a notebook; `runCode` also runs JavaScript,
+TypeScript, R, Java and Bash: https://blinkvm.dev/docs/sandboxes/templates/code-interpreter/.
+
+## Run commands
 
 ```ts
 import { Sandbox } from "@blinkdotnew/blinkvm";
@@ -51,19 +83,6 @@ console.log(await sbx.ports.previewUrl(8000)); // a signed URL a browser can ope
 await server.kill();
 
 await sbx.kill();
-```
-
-## Run code an AI wrote
-
-```ts
-const sbx = await Sandbox.create({ allowInternetAccess: false, timeoutMs: 120_000 });
-try {
-  await sbx.files.write("/tmp/main.py", "x = 6 * 7\nprint(x)");
-  const r = await sbx.commands.run("python3 /tmp/main.py", { timeoutMs: 30_000 }); // throws on a non-zero exit
-  console.log(r.stdout); // 42
-} finally {
-  await sbx.kill();
-}
 ```
 
 Moving from another sandbox SDK? The migration guides map every call: https://blinkvm.dev/docs/migrate/.
@@ -115,7 +134,7 @@ modules from `require`); on older Node 22 releases, use `await import("@blinkdot
   waitForPort(3000))`, then `Template.build(t, "my-app", { cpuCount: 2, memoryMB: 4096 })`; versions with
   `Template.listBuilds`, publish with `Template.publish`.
 - **Code interpreter:** `sandbox.runCode("df.describe()")` on the `code-interpreter-v1` template returns text, HTML and
-  charts.
+  charts; `execution.text` is the text of the cell's value.
 - **Errors:** `CommandExitError`, `TimeoutError`, `SandboxNotFoundError`, `FileNotFoundError`, `AuthenticationError`,
   `RateLimitError` (with `ConcurrencyLimitError` at the team's concurrent-sandbox limit) and more, each a `SandboxError` with `status`, `code`, `fix` and `retryable`. Transient failures are
   retried.

@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"sort"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 	"time"
 	"unicode/utf8"
@@ -37,7 +39,9 @@ type globals struct {
 // listJSON says whether a list-like command (ls, get, sizes, usage, snapshots ls, templates ls) prints JSON.
 func (g globals) listJSON() bool { return g.json || g.autoJSON }
 
-const usageText = `{cli}: isolated sandboxes for AI agents, and Blink Runners for CI, in your own cloud.
+const usageText = `{cli}: hosted sandboxes for AI agents, at https://blinkvm.dev.
+Start: {cli} login (one Approve click in the browser), then {cli} run -- echo hello.
+Also Blink Runners for CI, and a self-hosted controller in your own cloud (--url or BLINK_SANDBOX_URL).
 
 Run a command in a fresh sandbox (deleted afterwards; the exit code is the command's):
   run [--push [DIR]] [--to PATH] [--size S] [--image I | --template T | --snapshot NAME]
@@ -73,8 +77,13 @@ Sandboxes ([id] may be left out: it is then the last sandbox this terminal creat
 CI (Blink Runners):
   runners status [--deep]    runners usage [--month YYYY-MM]
 
+Set up (no account needed):
+  init [--env-file .env.local] [--login [--no-wait]] [--force]   a free trial key (or, with --login, a key you
+                                                     approve in the browser) saved to the project's git-ignored env file
+  claim [--env-file .env.local]                      the link that keeps a trial's team and lifts its limits
+
 Account:
-  login [--url URL] [--token T] [--runners-token T]    logout    whoami    version
+  login [--url URL] [--no-wait | --with-token | --token T] [--runners-token T]    logout    whoami    version
   token create --sandbox ID|created|* [--scope S...] [--read-only] [--expires 1h]
   token rotate <kid> [--scope S...] [--expires 1h] [--revoke-previous]
   token self    token list    token revoke <kid>...
@@ -84,6 +93,7 @@ Global flags: --json (machine-readable output and errors), --verbose, --url, --t
 Output: ls, get, sizes, usage, snapshots ls, templates ls and token self/list print JSON when stdout is not a terminal
 (BLINK_SANDBOX_JSON=0 turns that off); run and exec always stream.
 Environment: BLINK_SANDBOX_URL, BLINK_SANDBOX_API_KEY (or SANDBOX_API_URL, SANDBOX_API_KEY), BLINK_RUNNERS_TOKEN.
+The key comes from --token, then the environment, then BLINK_SANDBOX_API_KEY in ./.env.local or ./.env, then the saved login.
 Exit codes: run and exec return the command's exit code (127 when it is not in the image, 130 when interrupted); 1 API or network error;
 2 usage error; 3 not logged in.
 `
@@ -94,7 +104,7 @@ var usage = strings.ReplaceAll(usageText, "{cli}", cliName)
 var verbs = []string{"run", "create", "new", "ls", "list", "get", "delete", "rm", "pause", "resume", "fork", "network",
 	"secret-rule", "secret-rules", "ai-access", "ai-usage", "exec",
 	"shell", "ssh", "tcp", "cp", "push", "pull", "preview", "ports", "snapshot", "snapshots", "logs", "templates", "template", "models",
-	"model", "sizes", "usage", "whoami", "token", "tokens", "runners", "login", "logout", "version", "help"}
+	"model", "sizes", "usage", "whoami", "token", "tokens", "runners", "login", "logout", "version", "help", "init", "claim"}
 
 func main() {
 	g, args := globalFlags(os.Args[1:])
@@ -106,18 +116,20 @@ func main() {
 	default:
 		g.autoJSON = !term.IsTerminal(int(os.Stdout.Fd()))
 	}
-	if len(args) >= 2 && args[0] == "help" && printCommandHelp(args[1]) {
-		return
-	}
-	if len(args) >= 2 && (args[1] == "--help" || args[1] == "-h") && printCommandHelp(args[0]) {
-		return
-	}
-	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		fmt.Print(usage)
+	if ok, err := helpRequest(args, os.Stdout); err != nil {
+		printErrorMasked(os.Stderr, err, g.json, g.masker)
+		os.Exit(2)
+	} else if ok {
 		return
 	}
 	err := run(g, args)
 	if err == nil {
+		return
+	}
+	if errors.Is(err, errHelpRequested) && len(args) > 0 {
+		if !printCommandHelp(args[0]) {
+			fmt.Print(usage)
+		}
 		return
 	}
 	var exit exitCode
@@ -175,11 +187,18 @@ func globalFlags(in []string) (globals, []string) {
 }
 
 // parse reads flags placed anywhere among the positionals; everything after "--" is returned separately.
+// errHelpRequested is a command's own flag parser meeting -h or --help as a flag (not as a flag's value): main prints
+// that command's help page and exits 0.
+var errHelpRequested = errors.New("help requested")
+
 func parse(fs *flag.FlagSet, args []string) ([]string, []string, error) {
 	fs.SetOutput(io.Discard)
 	var pos []string
 	for {
 		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return nil, nil, errHelpRequested
+			}
 			return nil, nil, usageErr(err.Error())
 		}
 		rest := fs.Args()
@@ -236,6 +255,10 @@ func run(g globals, args []string) error {
 		return nil
 	case "login":
 		return login(g, args)
+	case "init":
+		return initCmd(g, args)
+	case "claim":
+		return claimCmd(g, args)
 	case "logout":
 		c := loadConfig()
 		c.Token, c.RunnersToken = "", ""
@@ -246,11 +269,7 @@ func run(g globals, args []string) error {
 		return nil
 	}
 	if !contains(verbs, cmd) {
-		err := usageErr("unknown command " + cmd)
-		if v := closest(cmd, verbs); v != "" {
-			return withFix(err, "did you mean "+v+"? (`"+cliName+" help` lists every command)")
-		}
-		return withFix(err, "run `"+cliName+" help`")
+		return unknownCommand(cmd)
 	}
 	c, err := newClient(g)
 	if err != nil {
@@ -331,10 +350,35 @@ func run(g globals, args []string) error {
 		if err := c.json("GET", "/v1/usage", q, nil, &v); err != nil {
 			return err
 		}
-		if g.json || cmd == "usage" {
-			printJSON(v)
+		if cmd == "usage" {
+			printJSONMasked(os.Stdout, v, c.masker())
+			return nil
+		}
+		// whoami: a trial's key adds the trial; a check that could not finish is said, never taken as "not a trial".
+		cur, isTrial, terr := trialStatusOf(context.Background(), c)
+		if terr != nil {
+			fmt.Fprintln(os.Stderr, c.maskError(fmt.Sprintf("%s: could not check whether this key is a free trial's: %v", cliName, terr)))
+		}
+		if isTrial {
+			v["trial"] = cur
+		}
+		if g.json {
+			printJSONMasked(os.Stdout, v, c.masker())
+			return nil
+		}
+		team := teamName(v["team"])
+		if isTrial && cur["team"] != nil {
+			team = teamName(cur["team"])
+		} else if cfg := loadConfig(); cfg.Token != "" && cfg.Token == c.Token && cfg.TeamName != "" {
+			team = cfg.TeamName
+		}
+		if isTrial {
+			fmt.Printf("Team %s at %s.\n", team, c.URL)
 		} else {
-			fmt.Printf("team %v at %s; spent $%.4f in %v\n", v["team"], c.URL, toF(v["totalUsd"]), v["month"])
+			fmt.Printf("Team %s at %s; spent $%.4f in %v.\n", team, c.URL, toF(v["totalUsd"]), v["month"])
+		}
+		for _, l := range trialLines(cur) {
+			fmt.Println(l)
 		}
 		return nil
 	case "token", "tokens":
@@ -343,6 +387,15 @@ func run(g globals, args []string) error {
 		return runners(g, c, args)
 	}
 	return usageErr("unknown command " + cmd)
+}
+
+// unknownCommand is the usage error for a command that does not exist, with the closest one when there is one.
+func unknownCommand(cmd string) error {
+	err := usageErr("unknown command " + cmd)
+	if v := closest(cmd, verbs); v != "" {
+		return withFix(err, "did you mean "+v+"? (`"+cliName+" help` lists every command)")
+	}
+	return withFix(err, "run `"+cliName+" help`")
 }
 
 func contains(list []string, s string) bool {
@@ -386,21 +439,26 @@ func login(g globals, args []string) error {
 	u := fs.String("url", "", "")
 	tok := fs.String("token", "", "")
 	rt := fs.String("runners-token", "", "")
+	withToken := fs.Bool("with-token", false, "")
+	noWait := fs.Bool("no-wait", false, "")
 	if _, _, err := parse(fs, append([]string{}, args...)); err != nil {
 		return err
+	}
+	if g.masker == nil {
+		g.masker = newSecretMasker()
 	}
 	cfg := loadConfig()
 	cfg.URL = strings.TrimRight(firstNonEmpty(*u, g.url, cfg.URL, os.Getenv("BLINK_SANDBOX_URL")), "/")
 	if cfg.URL == "" {
 		// A runners token alone belongs to a deployment, which needs its URL; a team key with no URL is a hosted key.
-		if *rt != "" && firstNonEmpty(*tok, g.token) == "" {
+		if *rt != "" && firstNonEmpty(*tok, g.token) == "" && !*withToken {
 			return withFix(usageErr("login with only a runners token needs the controller URL"), "run: "+cliName+" login --url https://<your controller> --runners-token <token>")
 		}
 		cfg.URL = hostedAPIURL
 	}
 	token := firstNonEmpty(*tok, g.token)
-	if token == "" && *rt == "" {
-		fmt.Fprint(os.Stderr, "Team API token: ")
+	if token == "" && *withToken {
+		fmt.Fprint(os.Stderr, "Team API key: ")
 		if term.IsTerminal(int(os.Stdin.Fd())) {
 			b, err := term.ReadPassword(int(os.Stdin.Fd()))
 			fmt.Fprintln(os.Stderr)
@@ -412,25 +470,62 @@ func login(g globals, args []string) error {
 			b, _ := io.ReadAll(io.LimitReader(os.Stdin, 4096))
 			token = strings.TrimSpace(string(b))
 		}
+		if token == "" {
+			return withFix(usageErr("--with-token read no key from stdin"), "pipe the key in: printf %s \"$KEY\" | "+cliName+" login --with-token")
+		}
+	}
+	if token == "" && *rt == "" {
+		// The default: a one-click sign-in the human approves in the browser.
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		again := cliName + " login"
+		if *u != "" {
+			again += " --url " + *u
+		}
+		res, pending, err := deviceSignIn(ctx, g, cfg.URL, signIn{stateKey: "login:" + cfg.URL, noWait: *noWait, again: again})
+		if err != nil || pending {
+			return err
+		}
+		if au := strings.TrimRight(res.apiURL, "/"); au != "" {
+			cfg.URL = au
+		}
+		cfg.Token = res.key
+		cfg.TeamName = teamName(res.team)
+		if err := saveConfig(cfg); err != nil {
+			return err
+		}
+		if g.json {
+			out := map[string]any{"ok": true, "mode": "login", "apiUrl": cfg.URL, "team": res.team,
+				"approvedBy": res.approvedBy, "expiresAt": res.expiresAt}
+			addCardStep(out, res)
+			printJSONMasked(os.Stdout, out, g.masker)
+			return nil
+		}
+		who := ""
+		if res.approvedBy != "" {
+			who = " (approved by " + res.approvedBy + ")"
+		}
+		fmt.Fprintf(os.Stderr, "logged in to %s as team %s%s\n", cfg.URL, teamName(res.team), who)
+		if exp := localDate(res.expiresAt); exp != "" {
+			fmt.Fprintf(os.Stderr, "This key expires %s.\n", exp)
+		}
+		if res.next != "" {
+			fmt.Fprintln(os.Stderr, res.next)
+		}
+		return nil
 	}
 	if token != "" {
-		m := g.masker
-		if m == nil {
-			m = newSecretMasker()
-		}
-		m.addCredential(token)
-		c := &Client{URL: cfg.URL, Token: token, HTTP: &http.Client{}, Verbose: g.verbose, Masker: m}
+		hideKey(g.masker, token)
+		c := &Client{URL: cfg.URL, Token: token, HTTP: &http.Client{}, Verbose: g.verbose, Masker: g.masker}
 		var v map[string]any
 		if err := c.json("GET", "/v1/usage", nil, nil, &v); err != nil {
 			return fmt.Errorf("the token did not work: %w", err)
 		}
-		cfg.Token = token
-		fmt.Fprintf(os.Stderr, "logged in to %s as team %v\n", cfg.URL, v["team"])
+		cfg.Token, cfg.TeamName = token, ""
+		fmt.Fprintf(os.Stderr, "logged in to %s as team %v\n", cfg.URL, teamName(v["team"]))
 	}
 	if *rt != "" {
-		if g.masker != nil {
-			g.masker.addCredential(*rt)
-		}
+		g.masker.addCredential(*rt)
 		cfg.RunnersToken = *rt
 	}
 	return saveConfig(cfg)

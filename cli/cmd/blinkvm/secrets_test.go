@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -441,6 +442,50 @@ func TestCLICreateAndRunMaskSecretsInOutputVerboseJSONAndErrors(t *testing.T) {
 			t.Fatalf("stdout=%q stderr=%q", outBuf.String(), errBuf.String())
 		}
 	})
+}
+
+// Every key in either form leaves errors and verbose logs, registered or not: a sandbox key, its E2B form (e2b_ and the
+// key in hex, either letter case) and an API key. Output a caller asked for keeps them.
+func TestMaskErrorTakesOutAnyKeyInEitherForm(t *testing.T) {
+	key := "odr_sk_acme-team_k7q2mx" + strings.Repeat("Ab3_dE5-gH7jK9mN", 2)
+	e2b := "e2b_" + hex.EncodeToString([]byte(key))
+	apiKey := "odr_" + strings.Repeat("a2b3c4d5e6", 4)
+	text := "refused " + key + ", sent as X-API-Key: " + e2b + " or " + strings.ToUpper(e2b) + "; console key " + apiKey
+	want := "refused [REDACTED], sent as X-API-Key: [REDACTED] or [REDACTED]; console key [REDACTED]"
+	m := newSecretMasker()
+	if got := m.maskError(text); got != want {
+		t.Fatalf("maskError = %q, want %q", got, want)
+	}
+	var none *Client
+	if got := none.maskError(text); got != want {
+		t.Fatalf("maskError with no masker = %q, want %q", got, want)
+	}
+	var buf bytes.Buffer
+	c := &Client{Verbose: true, VerboseOut: &buf, Masker: m}
+	c.logVerbose("GET %s -> error: %s", redactURL("https://api.example.com/v1/x?k="+key), "bad "+e2b)
+	if s := strings.ToLower(buf.String()); strings.Contains(buf.String(), key) || strings.Contains(s, e2b[4:]) {
+		t.Fatalf("verbose log leaked a key: %q", buf.String())
+	}
+	if got := m.mask(text); got != text {
+		t.Fatalf("mask (output) changed text the caller asked for: %q", got)
+	}
+	plain := "set E2B_API_KEY and E2B_DOMAIN; the odr_preview cookie"
+	if got := m.maskError(plain); got != plain {
+		t.Fatalf("maskError = %q, want it unchanged", got)
+	}
+	// A registered secret that holds a key (a credential bundle) is still masked whole: known values go first.
+	bundle := `{"apiKey":"` + key + `","password":"hunter2-bundle-pw"}`
+	mb := newSecretMasker()
+	mb.add(bundle)
+	if got := mb.maskError("config " + bundle + " failed"); got != "config [REDACTED] failed" {
+		t.Fatalf("maskError of a registered bundle = %q", got)
+	}
+	// The JSON error's code and scope come from the answer too.
+	var out bytes.Buffer
+	printErrorMasked(&out, &APIError{Status: 403, Code: key, Message: "refused", Scope: e2b}, true, nil)
+	if s := strings.ToLower(out.String()); strings.Contains(out.String(), key) || strings.Contains(s, e2b[4:]) {
+		t.Fatalf("JSON error leaked a key: %q", out.String())
+	}
 }
 
 func TestRedactURL(t *testing.T) {
