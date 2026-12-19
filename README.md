@@ -301,7 +301,7 @@ The engine is [AGPL-3.0](LICENSE). The SDKs, CLI and sandbox MCP server are Apac
 | [`sandbox/agent/`](sandbox/agent/) | In-VM Go sandbox agent (processes, PTYs, files, watches) and default sandbox image | AGPL-3.0 |
 | [`image/microvm/`](image/microvm/), [`templates/`](templates/) | Guest kernel builder, ext4 rootfs builder, and `code-interpreter` template | AGPL-3.0 |
 | [`sdk/typescript/`](sdk/typescript/), [`sdk/python/`](sdk/python/), [`sdk/mcp/`](sdk/mcp/), [`cli/`](cli/) | `@blinkdotnew/blinkvm`, `blinkvm` Python SDK, `@blinkdotnew/blinkvm-mcp`, and `blinkvm` CLI | Apache-2.0 |
-| [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` and `@blinkdotnew/langchain-blinkvm` (LangChain Deep Agents, Python and JavaScript), `@blinkdotnew/blinkvm-mastra` (Mastra) | MIT |
+| [`integrations/`](integrations/) | Sandbox backends for agent frameworks: `langchain-blinkvm` and `@blinkdotnew/langchain-blinkvm` (LangChain Deep Agents, Python and JavaScript), `@blinkdotnew/blinkvm-mastra` (Mastra), `@blinkdotnew/blinkvm-ai-sdk` (Vercel AI SDK) | MIT |
 | [`mcp/`](mcp/), [`agents/`](agents/), [`plugins/`](plugins/), [`benchmarks/`](benchmarks/), [`examples/`](examples/), [`listings/`](listings/) | `@blinkdotnew/blinkvm-ci-mcp`, agent instructions, the Claude Code plugin, GitHub Actions benchmark data, examples | MIT |
 
 </details>
