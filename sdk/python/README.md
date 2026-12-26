@@ -1,7 +1,7 @@
 # BlinkVM (blinkvm.dev): sandboxes for AI agents, Python SDK and CLI
 
 Isolated Linux microVMs for AI agents. Create one in under a second, run commands and stream their output, read and
-write files, open terminals and preview URLs, pause with memory and resume, snapshot and fork, and build templates in
+write files, open terminals and preview URLs, pause and resume, snapshot and fork, and build templates in
 code. Blocking and asyncio APIs; Python 3.9+. The platform wheels also have the `blinkvm` command line.
 
 Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Quickstart: https://blinkvm.dev/docs/sandboxes/quickstart/
@@ -125,7 +125,7 @@ Pass `user` to choose, such as
 - **Network:** `allow_internet_access=False`, `network={"deny_out": [ALL_TRAFFIC], "allow_out": ["api.example.com"]}`,
   `update_network()`.
 - **Templates in code:** `Template().from_image("python:3.12").apt_install(["git"]).copy("app", "/app")
-  .start_command("python -m app", wait_for_port(8000))`, then `Template.build(t, "my-app", cpu_count=2, memory_mb=4096)`;
+  .start_command("python -m app", wait_for_port(8000))`, then `Template.build(t, "my-app", cpu_count=2, memory_mb=2048)`;
   versions with `Template.list_builds`, publish with `Template.publish`.
 - **Code interpreter:** `sbx.run_code("df.describe()")` on the `code-interpreter-v1` template returns text, HTML and
   charts.
