@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-hero-light.png">
-    <img alt="BlinkVM: fast Linux VMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 57% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
+    <img alt="BlinkVM: fast Linux VMs for CI and AI agents. 67% less per CI minute than GitHub-hosted runners of the same size. 41% less per sandbox hour than E2B and Daytona list price." src=".github/assets/readme-hero-light.png" width="100%">
   </picture>
 </a>
 
@@ -107,7 +107,7 @@ curl -fsSL https://blinkvm.dev/install.sh | sh
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-bench-dark.png">
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/readme-bench-light.png">
-  <img alt="Sandbox price per hour for 2 vCPU and 2 GiB: BlinkVM $0.0576, E2B $0.1332, Daytona $0.1332 (list price, read Dec 16, 2026). 57% less than E2B and Daytona." src=".github/assets/readme-bench-light.png" width="100%">
+  <img alt="Sandbox price per hour for 2 vCPU and 2 GiB: BlinkVM $0.0792, E2B $0.1332, Daytona $0.1332 (list price, read Dec 16, 2026). 41% less than E2B and Daytona." src=".github/assets/readme-bench-light.png" width="100%">
 </picture>
 
 - **Coding agents:** commands, files, terminals, ports and `run_code`.
@@ -125,7 +125,7 @@ Measured p50: 176 ms to resume after a 10-second pause, 10.6 ms to run a command
 | Pay as you go | $0 + usage | 100 sandboxes, 256 CI vCPUs |
 | Team | $49 + usage | 500 sandboxes, 1,024 CI vCPUs |
 
-Runners from $0.0016/min. A 2 vCPU, 2 GiB sandbox is $0.0576/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
+Runners from $0.0016/min. A 2 vCPU, 2 GiB sandbox is $0.0792/hour. Credit never expires. See [all plans](https://blinkvm.dev/pricing/).
 
 ## Use from Claude Code and other agents (MCP)
 
