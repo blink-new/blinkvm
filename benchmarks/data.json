@@ -7,7 +7,7 @@
     "label": "blink-4vcpu",
     "vcpus": 4,
     "pricePerMinUsd": 0.004,
-    "billing": "per-second, zero minimum, job execution time only",
+    "billing": "per-second, no minimum when measured on 2026-12-10 (CI jobs bill a 60-second minimum per job since 2026-12-19), job execution time only",
     "instanceTypes": [
       "m8i.xlarge",
       "m8i-flex.xlarge",

@@ -1,5 +1,5 @@
 /**
- * Public BlinkVM prices and the published benchmark, as listed on https://blinkvm.dev and
+ * Public BlinkVM prices and the current CI benchmark, as listed on https://blinkvm.dev and
  * GET https://api.blinkvm.dev/api/v1/pricing (prices approved 2026-12-10).
  *
  * GitHub-hosted baseline prices are GitHub's published per-minute rates for standard and larger
@@ -31,26 +31,34 @@ export const RUNNER_LABELS: Record<Platform, Record<Vcpus, string>> = {
 /** One-time trial credit for new accounts. */
 export const FREE_CREDIT_USD = 10;
 
-/** Published head-to-head race (https://github.com/blink-new/blinkvm/tree/main/benchmarks). */
+/**
+ * The CI benchmark on https://blinkvm.dev/benchmarks/ (every job: https://blinkvm.dev/benchmarks/ci-suite.json): three
+ * public builds from RunsOn's benchmark, cold, medians of 5 runs, on 4 vCPU Linux x64 on both sides. The 2026-12-10
+ * 21-repository race this replaced is retired; never quote it.
+ */
 export const BENCHMARK = {
-  measuredAt: "2026-12-10",
-  projects: 21,
-  jobsPerSide: 120,
-  wallSpeedup: 1.63,
-  medianProjectWallSpeedup: 1.51,
-  runSpeedup: 1.75,
+  measuredAt: "2026-12-17",
+  builds: ["aome510/spotify-player", "anomalyco/opencode", "PostHog/posthog"],
+  runsPerRunner: 5,
   blinkLabel: "blink-4vcpu",
   blinkVcpus: 4,
   blinkPerMinuteUsd: 0.004,
   githubLabel: "ubuntu-latest",
-  githubVcpus: 2,
-  githubPerMinuteUsd: 0.006,
-  blinkCostUsd: 0.63,
-  githubCostUsd: 2.02,
-  costSavingsPercent: 68.9,
+  githubVcpus: 4,
+  githubPerMinuteUsd: 0.012,
+  blinkSeconds: 489,
+  githubSeconds: 1151,
+  wallSpeedup: 2.35,
+  source: "https://blinkvm.dev/benchmarks/",
   summary:
-    "blink-4vcpu ($0.004/min) finished 1.63x faster in aggregate wall time at 69% lower cost than GitHub-hosted 2-core ubuntu-latest ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (blink, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core. Actual speedup varies by workload.",
+    "blink-4vcpu ($0.004/min) ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner ($0.012/min list price), 2.35x as fast, measured 2026-12-17. Same-size 2 vCPU (blink, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core ($0.006/min). CI jobs bill per second with a 60-second minimum per job. Method and every job: https://blinkvm.dev/benchmarks/. Actual speedup varies by workload.",
 } as const;
+
+/**
+ * Speedup the blink-4vcpu upgrade estimate assumes over GitHub's 2-core runner when the caller passes none: equal
+ * minutes. No current benchmark measures that pair, so a speedup has to come from the user's own jobs.
+ */
+export const DEFAULT_UPGRADE_SPEEDUP = 1;
 
 export const SCOPE = {
   live: "Linux x64 and Linux arm64, 2 to 16 vCPU (Ubuntu 26.04 image matching ubuntu-latest).",

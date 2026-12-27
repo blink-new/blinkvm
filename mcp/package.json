@@ -1,6 +1,6 @@
 {
   "name": "@blinkdotnew/blinkvm-ci-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for BlinkVM: faster, cheaper hosted GitHub Actions runners. Prices, savings estimates, signup, and a safe runs-on switch preview for coding agents.",
   "mcpName": "dev.blinkvm/ci",
   "license": "MIT",

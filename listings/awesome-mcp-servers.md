@@ -27,4 +27,4 @@ Adds BlinkVM, an MCP server that helps coding agents make GitHub Actions faster 
 - Official MCP registry: `dev.blinkvm/ci`
 - Tools: `blinkvm_pricing`, `blinkvm_estimate_savings`, `blinkvm_switch_workflows_preview`, `blinkvm_signup`, `blinkvm_verify`, `blinkvm_status`
 - The workflow tool only returns a diff; it never writes files.
-- Benchmark data behind the claims: https://github.com/blink-new/blinkvm/tree/main/benchmarks
+- Benchmark data behind the claims: https://blinkvm.dev/benchmarks/

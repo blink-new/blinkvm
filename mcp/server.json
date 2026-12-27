@@ -3,7 +3,7 @@
   "name": "dev.blinkvm/ci",
   "title": "BlinkVM: faster, cheaper GitHub Actions runners",
   "description": "Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://blinkvm.dev/agents/",
   "repository": {
     "url": "https://github.com/blink-new/blinkvm",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@blinkdotnew/blinkvm-ci-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

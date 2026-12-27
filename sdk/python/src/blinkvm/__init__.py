@@ -1,4 +1,4 @@
-"""BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum.
+"""BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second (sandboxes with no minimum, CI jobs with a 60-second minimum per job).
 
     from blinkvm import Sandbox
 

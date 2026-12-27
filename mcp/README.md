@@ -11,7 +11,7 @@ The server is a thin client for the public API at `https://api.blinkvm.dev`. It 
 | Tool | What it does | Network |
 | --- | --- | --- |
 | `blinkvm_pricing` | Live prices for every runner size and plan (`GET /api/v1/pricing`), the GitHub-hosted baseline, the benchmark, and which sizes are live. | Yes |
-| `blinkvm_estimate_savings` | Monthly and annual savings from the user's minutes per runner size: same-size at equal minutes, and the `blink-4vcpu` upgrade at 1.63x, the speedup of the older 2026-12-10 race against GitHub's 2-core runner. | No |
+| `blinkvm_estimate_savings` | Monthly and annual savings from the user's minutes per runner size: same-size at equal minutes, and the `blink-4vcpu` upgrade at equal minutes or at a speedup measured on the user's own jobs. | No |
 | `blinkvm_switch_workflows_preview` | Reads `.github/workflows` and returns a unified diff changing eligible `runs-on:` labels to `blink*`, with a reason for every skipped job. | No |
 | `blinkvm_signup` | Starts signup for the user's email (`POST /api/v1/agent/signup`); a 6-digit code is emailed. | Yes |
 | `blinkvm_verify` | Finishes signup with the code and `challengeId` (`POST /api/v1/agent/signup/verify`), saves the token, returns the GitHub App install URL. | Yes |
