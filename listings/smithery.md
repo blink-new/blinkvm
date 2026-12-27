@@ -16,7 +16,7 @@ Submit at https://smithery.ai/new by connecting the GitHub repository `blink-new
 
 BlinkVM runs GitHub Actions jobs on hosted Linux runners that are faster and cheaper than GitHub-hosted runners. You switch by changing one `runs-on:` line.
 
-`blink-4vcpu` ($0.004/min) finished 1.63x faster at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core.
+`blink-4vcpu` ($0.004/min) ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner, 2.35x as fast, measured 2026-12-17. Same-size 2 vCPU (`blink`, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core.
 
 Tools:
 

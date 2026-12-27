@@ -23,6 +23,6 @@ pnpm turbo run lint typecheck test build
 
 - `blink` (2 vCPU, $0.002/min) is 67% cheaper per minute than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min).
 - Use `blink-8vcpu` for large monorepos: Turborepo runs package tasks in parallel.
-- In a 21-repository race, `blink-4vcpu` ($0.004/min) finished 1.63x faster at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min). Data: [../../benchmarks](../../benchmarks).
+- `blink-4vcpu` ($0.004/min) ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner, 2.35x as fast (measured 2026-12-17). Method and every job: https://blinkvm.dev/benchmarks/.
 
 Live sizes: Linux x64 and arm64, 2 to 16 vCPU. Windows, GPU, and 32 or 64 vCPU are not yet enabled; macOS is waitlist only.

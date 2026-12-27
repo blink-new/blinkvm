@@ -89,7 +89,7 @@ jobs:
 
 Everything else in the workflow stays the same: `actions/checkout`, `setup-node` caching and `actions/cache` work unchanged.
 
-- **Evidence:** `blink-4vcpu` ($0.004/min) finished 1.63x faster in total wall time at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Data: https://github.com/blink-new/blinkvm/tree/main/benchmarks. Speedup varies by workload.
+- **Evidence:** `blink-4vcpu` ($0.004/min) ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner, 2.35x as fast, measured 2026-12-17. Method and every job: https://blinkvm.dev/benchmarks/. Speedup varies by workload.
 - **Labels:** `blink` (2 vCPU, $0.002/min), `blink-4vcpu`, `blink-8vcpu`, `blink-16vcpu`, and `blink-arm64`, `blink-arm64-4vcpu`, `blink-arm64-8vcpu`, `blink-arm64-16vcpu`. Ubuntu 26.04, matching `ubuntu-latest`.
 - **Before the jobs run:** the repository's owner needs a BlinkVM account and the BlinkVM GitHub App installed. The `blinkvm-ci` MCP tools cover it: `blinkvm_pricing`, `blinkvm_estimate_savings`, `blinkvm_switch_workflows_preview` (shows the exact diff), `blinkvm_signup`, `blinkvm_verify` and `blinkvm_status` (shows the App install link). The `blinkvm-agent` CLI does the same (install it as https://blinkvm.dev/docs/runners/cli/ shows), then run `blinkvm-agent audit` and `blinkvm-agent switch --dir . --dry-run`.
 - **Ask first:** show the diff, and get the user's approval before editing workflows, creating an account or installing the GitHub App.

@@ -20,7 +20,7 @@ App: https://github.com/apps/blinkvm. Create the draft at App settings > "List i
 
 ## Introductory description (max 150 characters)
 
-Run GitHub Actions on BlinkVM hosted runners: 1.63x faster at 69% lower cost than GitHub 2-core in a 21-repo race. Per-second billing.
+Run GitHub Actions on BlinkVM hosted runners: 2.35x as fast on three public builds, 67% cheaper per minute at the same size. Per-second billing.
 
 ## Detailed description
 
@@ -30,7 +30,7 @@ BlinkVM runs your GitHub Actions jobs on hosted Linux runners. Install the app o
 runs-on: blink-4vcpu   # was ubuntu-latest
 ```
 
-**Measured, not promised.** In a head-to-head race on 21 open-source repositories (120 jobs per side, 2026-12-10), `blink-4vcpu` at $0.004/min finished 1.63x faster in aggregate wall time at 69% lower cost than GitHub-hosted 2-core `ubuntu-latest` at $0.006/min. Same-size 2 vCPU `blink` at $0.002/min is 67% cheaper per minute than GitHub-hosted 2-core. Raw data, per-repo commits, and a workflow to rerun the race on your own repositories: https://github.com/blink-new/blinkvm/tree/main/benchmarks
+**Measured, not promised.** `blink-4vcpu` at $0.004/min ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner, 2.35x as fast (2026-12-17). Same-size 2 vCPU `blink` at $0.002/min is 67% cheaper per minute than GitHub-hosted 2-core. Method, commits and every job: https://blinkvm.dev/benchmarks/
 
 **How billing works.** Prepaid credits, deducted per second of each job's own run time with no per-job minimum. New accounts get a one-time $10 trial credit. When credit runs out, jobs wait in the queue instead of failing.
 
@@ -61,7 +61,7 @@ BlinkVM uses its GitHub App permissions to register a just-in-time runner for ea
 ## Screenshots (1280x800 PNG, up to 5, in this order)
 
 1. **Workflow diff:** a pull request changing `runs-on: ubuntu-latest` to `runs-on: blink-4vcpu`, with the `# blinkvm:was ubuntu-latest` comment visible. Caption: "Switch with one line."
-2. **Speed race chart:** per-repo wall time, `blink-4vcpu` vs GitHub-hosted 2-core, from `benchmarks/data.csv`. Caption: "1.63x faster across 21 open-source repos."
+2. **Build time chart:** the three builds, `blink-4vcpu` vs GitHub's 4 vCPU runner, from https://blinkvm.dev/benchmarks/data.json. Caption: "2.35x as fast on three public builds."
 3. **Actions run page:** a green run on a `blink-4vcpu` runner showing job durations. Caption: "Same Actions UI, faster jobs."
 4. **Billing dashboard:** credit balance, per-second usage, and auto-reload setting. Caption: "Prepaid, per-second, no minimums."
 5. **Agent audit output:** `blinkvm-agent audit` table with monthly savings. Caption: "Your agent calculates the savings before anything changes."
