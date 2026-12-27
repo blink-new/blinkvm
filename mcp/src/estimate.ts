@@ -1,6 +1,7 @@
 import {
   BENCHMARK,
   BLINK_PER_MINUTE_USD,
+  DEFAULT_UPGRADE_SPEEDUP,
   FREE_CREDIT_USD,
   GITHUB_PER_MINUTE_USD,
   parseBucket,
@@ -12,7 +13,7 @@ export interface EstimateInput {
   minutes: Record<string, number>;
   /** Optional loaded engineer cost per hour, to value CI hours saved by the 4 vCPU upgrade. */
   hourlyEngUsd?: number | null;
-  /** Wall-time speedup to assume for the 4 vCPU upgrade. Defaults to the measured 1.63. */
+  /** Wall-time speedup to assume for the 4 vCPU upgrade, measured on the user's own jobs. Defaults to 1 (equal minutes). */
   speedupFactor?: number;
 }
 
@@ -40,7 +41,7 @@ export interface Estimate {
     annualSavingsUsd: number;
     savingsPercent: number;
   };
-  /** Moving GitHub 2-core Linux x64 minutes to blink-4vcpu, using the measured speedup. */
+  /** Moving GitHub 2-core Linux x64 minutes to blink-4vcpu, at equal minutes unless a speedup is passed. */
   upgradeTo4vcpu: {
     applicable: boolean;
     baselineMonthlyMinutes: number;
@@ -64,13 +65,13 @@ export function round(n: number, digits = 2): number {
 
 /**
  * Same formulas as `blinkvm-agent audit`: same-size savings at 1.0x equal minutes first, then a separate
- * blink-4vcpu vs GitHub 2-core comparison that divides minutes by the measured speedup.
+ * blink-4vcpu vs GitHub 2-core comparison that divides minutes by the caller's speedup (1.0x by default).
  */
 export function estimateSavings(input: EstimateInput): Estimate {
   const speedupFactor =
     typeof input.speedupFactor === "number" && Number.isFinite(input.speedupFactor) && input.speedupFactor > 0
       ? input.speedupFactor
-      : BENCHMARK.wallSpeedup;
+      : DEFAULT_UPGRADE_SPEEDUP;
   const buckets: BucketEstimate[] = [];
   const ignoredBuckets: string[] = [];
   let total = 0;

@@ -60,7 +60,8 @@ describe("MCP server", () => {
     const client = await connect({}, fakeFetch({ "/api/v1/pricing": { status: 200, body: { currency: "usd" } } }, calls));
     const out = parse(await client.callTool({ name: "blinkvm_pricing", arguments: {} }));
     expect(out.pricing).toEqual({ currency: "usd" });
-    expect(out.benchmark.wallSpeedup).toBe(1.63);
+    expect(out.benchmark.wallSpeedup).toBe(2.35);
+    expect(out.benchmark.measuredAt).toBe("2026-12-17");
     expect(calls[0]!.url).toBe("https://api.blinkvm.dev/api/v1/pricing");
   });
 

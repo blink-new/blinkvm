@@ -14,18 +14,27 @@ describe("estimateSavings", () => {
     expect(r.buckets[0]?.blinkLabel).toBe("blink");
   });
 
-  it("computes the blink-4vcpu upgrade with the measured 1.63x speedup", () => {
+  it("computes the blink-4vcpu upgrade at equal minutes by default", () => {
     const r = estimateSavings({ minutes: { "linux-x64-2": 10_000 }, hourlyEngUsd: 100 });
     const up = r.upgradeTo4vcpu;
     expect(up.applicable).toBe(true);
-    expect(up.speedupFactor).toBe(1.63);
+    expect(up.speedupFactor).toBe(1);
     expect(up.githubMonthlyUsd).toBe(60);
-    // 10000 / 1.63 * 0.004 = 24.54
-    expect(up.blink4vcpuMonthlyUsd).toBe(24.54);
-    expect(up.monthlySavingsUsd).toBe(35.46);
-    expect(up.savingsPercent).toBe(59.1);
-    expect(up.ciHoursSavedPerMonth).toBe(64.4);
-    expect(up.estimatedEngValueMonthlyUsd).toBe(6441.72);
+    // 10000 * 0.004 = 40
+    expect(up.blink4vcpuMonthlyUsd).toBe(40);
+    expect(up.monthlySavingsUsd).toBe(20);
+    expect(up.savingsPercent).toBe(33.3);
+    expect(up.ciHoursSavedPerMonth).toBe(0);
+    expect(up.estimatedEngValueMonthlyUsd).toBe(0);
+  });
+
+  it("computes the blink-4vcpu upgrade with a speedup the user measured", () => {
+    const up = estimateSavings({ minutes: { "linux-x64-2": 10_000 }, speedupFactor: 1.6 }).upgradeTo4vcpu;
+    expect(up.speedupFactor).toBe(1.6);
+    // 10000 / 1.6 * 0.004 = 25
+    expect(up.blink4vcpuMonthlyUsd).toBe(25);
+    expect(up.monthlySavingsUsd).toBe(35);
+    expect(up.ciHoursSavedPerMonth).toBe(62.5);
   });
 
   it("sums multiple buckets and ignores sizes that are not live", () => {
@@ -42,6 +51,8 @@ describe("estimateSavings", () => {
   it("reports free credit minutes", () => {
     const r = estimateSavings({ minutes: {} });
     expect(r.freeCredit).toEqual({ creditUsd: 10, linux2vcpuMinutes: 5000, linux4vcpuMinutes: 2500 });
-    expect(r.evidence).toContain("1.63x");
+    expect(r.evidence).toContain("2.35x");
+    expect(r.evidence).toContain("60-second minimum");
+    expect(r.evidence).not.toMatch(/1\.63x|69%|21 open-source/);
   });
 });

@@ -282,7 +282,7 @@ Patches live in [`engine/vmm/patches/`](engine/vmm/patches/). [`build.sh`](engin
 | Pause and resume | In-memory freeze (0.85 ms p50) | Persistent, object-stored pause and resume |
 | Templates | Local XFS golden snapshots | Managed templates |
 | GitHub Actions runners | Not included | `blink` to `blink-16vcpu`, x64 and arm64 |
-| Billing | Your hardware | Per second, no minimum |
+| Billing | Your hardware | Per second: sandboxes with no minimum, CI jobs with a 60-second minimum per job |
 | API | Core `/v1/sandboxes` API | Full `/v1/sandboxes` API |
 
 </details>

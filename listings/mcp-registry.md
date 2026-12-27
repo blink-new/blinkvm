@@ -9,8 +9,8 @@ The registry stores metadata only and points at the npm package. npm ownership i
 - **name:** dev.blinkvm/ci
 - **title:** BlinkVM: faster, cheaper GitHub Actions runners
 - **description (100 char max):** Faster, cheaper GitHub Actions on BlinkVM hosted runners: prices, savings, signup, runs-on diff.
-- **version:** 0.1.0
-- **package:** npm `@blinkdotnew/blinkvm-ci-mcp@0.1.0`, transport stdio, runtime hint npx
+- **version:** 0.1.1
+- **package:** npm `@blinkdotnew/blinkvm-ci-mcp@0.1.1`, transport stdio, runtime hint npx
 - **env:** `BLINKVM_TOKEN` (optional, secret), `BLINKVM_API_URL` (optional)
 - **repository:** https://github.com/blink-new/blinkvm, subfolder `mcp`
 - **websiteUrl:** https://blinkvm.dev/agents/

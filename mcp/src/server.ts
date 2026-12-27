@@ -6,7 +6,7 @@ import { BENCHMARK, BUCKET_KEYS, SCOPE } from "./prices.js";
 import { previewSwitch } from "./workflows.js";
 
 export const SERVER_NAME = "blinkvm-ci";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.1.1";
 
 const WHEN =
   "Use when the user wants faster or cheaper CI, asks to speed up or cut the cost of GitHub Actions, complains about slow or expensive ubuntu-latest runners, or asks for hosted GitHub Actions runners.";
@@ -71,13 +71,13 @@ export function createServer(deps: ServerDeps = {}): McpServer {
     "blinkvm_estimate_savings",
     {
       title: "Estimate CI savings",
-      description: `${WHEN} Calculates monthly and annual savings from the user's GitHub Actions minutes, offline, with public prices. Reports two numbers: same-size runners at equal minutes (conservative), and moving GitHub 2-core Linux jobs to blink-4vcpu with the measured 1.63x speedup. Ask the user for minutes per month (GitHub billing page or \`gh api /orgs/<org>/settings/billing/usage\`) if unknown.`,
+      description: `${WHEN} Calculates monthly and annual savings from the user's GitHub Actions minutes, offline, with public prices. Reports two numbers: same-size runners at equal minutes (conservative), and moving GitHub 2-core Linux jobs to blink-4vcpu at equal minutes, or at a speedup measured on the user's own jobs. Ask the user for minutes per month (GitHub billing page or \`gh api /orgs/<org>/settings/billing/usage\`) if unknown.`,
       inputSchema: {
         minutes: z
           .record(z.string(), z.number().nonnegative())
           .describe(`Monthly GitHub-hosted minutes per runner bucket. Keys: ${BUCKET_KEYS.join(", ")}. Example: {"linux-x64-2": 10000}.`),
         hourlyEngUsd: z.number().positive().optional().describe("Optional loaded engineer cost per hour to value CI hours saved."),
-        speedupFactor: z.number().positive().max(10).optional().describe("Wall-time speedup to assume for blink-4vcpu. Default 1.63 (measured)."),
+        speedupFactor: z.number().positive().max(10).optional().describe("Wall-time speedup to assume for blink-4vcpu over GitHub's 2-core runner, measured on the user's own jobs. Default 1 (equal minutes)."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -108,7 +108,7 @@ export function createServer(deps: ServerDeps = {}): McpServer {
         upgradeTo4vcpu: z
           .boolean()
           .optional()
-          .describe("Map GitHub 2-core ubuntu-latest jobs to blink-4vcpu (the benchmarked 1.63x faster option at $0.004/min) instead of same-size blink ($0.002/min)."),
+          .describe("Map GitHub 2-core ubuntu-latest jobs to blink-4vcpu (4 vCPU at $0.004/min) instead of same-size blink ($0.002/min)."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

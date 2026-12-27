@@ -63,7 +63,7 @@ Notes on individual projects (failures, mapping choices, and image differences) 
 3. **BlinkVM side.** Cold per-job EC2 machines (Spot with On-Demand fallback, instance types `m8i.xlarge`, `m8i-flex.xlarge`, `r8i.xlarge`), no warm pool, region `us-east-2`, Ubuntu 26.04 image built 2026-12-08, `/dev/kvm` exposed.
 4. **GitHub side.** GitHub-hosted runners on a private repository: image ubuntu-26.04 version 20261129.15.1 for `ubuntu-latest`, and ubuntu-24.04 version 20261129.29.1 for `phoenixframework/phoenix`. Jobs were paced below the 20-job concurrency limit for personal private repositories; the longest queue wait observed was 7 s.
 5. **Wall time** runs from workflow creation to the end of the last executed Linux job, excluding skipped conditional jobs, so both sides execute the same job set per project.
-6. **Cost** uses each provider's billing rule: BlinkVM bills per second of job execution with no minimum ($0.004/min = $0.6263 for 9,395 s). GitHub rounds each job up to a whole minute ($0.006/min x 336 rounded-up job minutes = $2.016).
+6. **Cost** uses each provider's billing rule on 2026-12-10: BlinkVM billed per second of job execution with no minimum then (CI jobs bill a 60-second minimum per job since 2026-12-19) ($0.004/min = $0.6263 for 9,395 s). GitHub rounds each job up to a whole minute ($0.006/min x 336 rounded-up job minutes = $2.016).
 7. **Result parity.** 18 projects passed on both sides; `traefik/whoami` and `jekyll/jekyll` failed on the same jobs on both sides (upstream issues); `phoenixframework/phoenix` failed on both sides on a different matrix leg because the images differ (Ubuntu 26.04 versus 24.04).
 
 ### Limits of this data

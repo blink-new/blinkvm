@@ -63,7 +63,7 @@ BlinkVM uses its GitHub App permissions to register a just-in-time runner for ea
 1. **Workflow diff:** a pull request changing `runs-on: ubuntu-latest` to `runs-on: blink-4vcpu`, with the `# blinkvm:was ubuntu-latest` comment visible. Caption: "Switch with one line."
 2. **Build time chart:** the three builds, `blink-4vcpu` vs GitHub's 4 vCPU runner, from https://blinkvm.dev/benchmarks/data.json. Caption: "2.35x as fast on three public builds."
 3. **Actions run page:** a green run on a `blink-4vcpu` runner showing job durations. Caption: "Same Actions UI, faster jobs."
-4. **Billing dashboard:** credit balance, per-second usage, and auto-reload setting. Caption: "Prepaid, per-second, no minimums."
+4. **Billing dashboard:** credit balance, per-second usage, and auto-reload setting. Caption: "Prepaid and per-second, with a 60-second minimum per job."
 5. **Agent audit output:** `blinkvm-agent audit` table with monthly savings. Caption: "Your agent calculates the savings before anything changes."
 
 ## Pricing plans

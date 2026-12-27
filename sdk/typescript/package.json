@@ -1,7 +1,7 @@
 {
   "name": "@blinkdotnew/blinkvm",
   "version": "1.0.9",
-  "description": "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second with no minimum. The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the blinkvm CLI.",
+  "description": "BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second (sandboxes with no minimum, CI jobs with a 60-second minimum per job). The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the blinkvm CLI.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/main.js",
