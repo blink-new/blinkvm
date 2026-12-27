@@ -26,4 +26,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npm publish --access public --provenance
+      # setup-node writes //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN} into .npmrc; setting
+      # NODE_AUTH_TOKEN empty ensures npm uses OIDC trusted publishing instead of a placeholder token.
+      - env:
+          NODE_AUTH_TOKEN: ""
+        run: npm publish --access public --provenance
