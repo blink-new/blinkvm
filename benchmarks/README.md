@@ -1,5 +1,7 @@
 # BlinkVM speed race: data and method
 
+> **Superseded.** This is the 2026-12-10 race, kept as a dated record. Quote the current benchmark, measured 2026-12-17, instead: https://blinkvm.dev/benchmarks/.
+
 On 2026-12-10, 21 open-source projects at pinned upstream commits ran their own CI workflows twice: once on BlinkVM `blink-4vcpu` (4 vCPU, $0.004/min) and once on GitHub-hosted 2-core `ubuntu-latest` (2 vCPU, $0.006/min). 120 Linux jobs ran on each side.
 
 **`blink-4vcpu` finished 1.63x faster in aggregate wall time at 68.9% lower cost.**

@@ -2,7 +2,7 @@
 
 MCP server that lets coding agents make GitHub Actions faster and cheaper with [BlinkVM](https://blinkvm.dev) hosted runners.
 
-**Evidence:** `blink-4vcpu` ($0.004/min) finished **1.63x faster** at **69% lower cost** than GitHub-hosted 2-core `ubuntu-latest` ($0.006/min), across 120 jobs per side in 21 open-source repositories, measured 2026-12-10. Same-size 2 vCPU (`blink`, $0.002/min) is **67% cheaper per minute** than GitHub-hosted 2-core. Data and method: [benchmarks/](https://github.com/blink-new/blinkvm/tree/main/benchmarks).
+**Evidence:** `blink-4vcpu` ($0.004/min) ran three public CI builds (spotify-player, opencode, PostHog; cold, medians of 5 runs) in 8m 09s against 19m 11s on GitHub's 4 vCPU runner, 2.35x as fast, measured 2026-12-17. Same-size 2 vCPU (`blink`, $0.002/min) is **67% cheaper per minute** than GitHub-hosted 2-core. Method and every job: https://blinkvm.dev/benchmarks/.
 
 The server is a thin client for the public API at `https://api.blinkvm.dev`. It never edits files; the workflow tool only returns a diff for the user to approve.
 
@@ -11,7 +11,7 @@ The server is a thin client for the public API at `https://api.blinkvm.dev`. It 
 | Tool | What it does | Network |
 | --- | --- | --- |
 | `blinkvm_pricing` | Live prices for every runner size and plan (`GET /api/v1/pricing`), the GitHub-hosted baseline, the benchmark, and which sizes are live. | Yes |
-| `blinkvm_estimate_savings` | Monthly and annual savings from the user's minutes per runner size: same-size at equal minutes, and the `blink-4vcpu` upgrade at the measured 1.63x. | No |
+| `blinkvm_estimate_savings` | Monthly and annual savings from the user's minutes per runner size: same-size at equal minutes, and the `blink-4vcpu` upgrade at 1.63x, the speedup of the older 2026-12-10 race against GitHub's 2-core runner. | No |
 | `blinkvm_switch_workflows_preview` | Reads `.github/workflows` and returns a unified diff changing eligible `runs-on:` labels to `blink*`, with a reason for every skipped job. | No |
 | `blinkvm_signup` | Starts signup for the user's email (`POST /api/v1/agent/signup`); a 6-digit code is emailed. | Yes |
 | `blinkvm_verify` | Finishes signup with the code and `challengeId` (`POST /api/v1/agent/signup/verify`), saves the token, returns the GitHub App install URL. | Yes |
