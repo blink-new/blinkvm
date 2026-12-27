@@ -31,7 +31,7 @@ for (const s of sizes) {
   }
 }
 console.log("local prices match live API");
-console.log(`benchmark: ${data.benchmark.wallSpeedup}x, ${data.benchmark.costSavingsPercent}% lower cost`);
+console.log(`benchmark: ${data.benchmark.wallSpeedup}x as fast (measured ${data.benchmark.measuredAt})`);
 
 const est = await client.callTool({ name: "blinkvm_estimate_savings", arguments: { minutes: { "linux-x64-2": 10000 } } });
 const e = JSON.parse(est.content[0].text);
