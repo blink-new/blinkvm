@@ -1069,7 +1069,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
       name: "pause",
       scopes: ["lifecycle"],
       description:
-        "Pause a sandbox: its files are kept, the machine is released, and it costs only storage until resumed.",
+        "Pause a sandbox: its files are kept and the machine is released. A paused sandbox pays no compute; its stored state is free up to 50 GiB per team, then $0.10 per GiB-month.",
       inputSchema: { type: "object", properties: { ...sid } },
       async run(args) {
         return jsonText((await (await sandbox(args)).pause()).status);
@@ -1339,7 +1339,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
         return reply({
           protocolVersion: (params?.protocolVersion as string) ?? PROTOCOL,
           capabilities: { tools: {} },
-          serverInfo: { name: "sandbox", version: "1.0.9" },
+          serverInfo: { name: "sandbox", version: "1.0.10" },
           instructions:
             "Sandboxes are isolated Linux machines. For a one-off command use run (it creates, runs and deletes). For several steps, create one (or use SANDBOX_ID), run commands with exec, move folders with push/pull and files with read_file/write_file, and delete it when finished.",
         });

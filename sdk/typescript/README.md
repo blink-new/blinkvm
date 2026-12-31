@@ -1,7 +1,7 @@
 # BlinkVM (blinkvm.dev): sandboxes for AI agents, TypeScript SDK and CLI
 
 Isolated Linux microVMs for AI agents. Create one in under a second, run commands and stream their output, read and
-write files, open terminals and preview URLs, pause with memory and resume, snapshot and fork, and build templates in
+write files, open terminals and preview URLs, pause and resume, snapshot and fork, and build templates in
 code. No dependencies; Node 22+, Bun, Deno, browsers and Workers. The package also has the `blinkvm` command line.
 
 Version 1.0. Docs: https://blinkvm.dev/docs/sdks/ · Quickstart: https://blinkvm.dev/docs/sandboxes/quickstart/ ·
@@ -30,8 +30,8 @@ curl -sS -X POST $API/teams/<slug>/sandbox-tokens -H "$J" -H "authorization: Bea
   -d '{"name": "my-agent"}'                                                     # answers token: the sandbox key
 ```
 
-An email sign-up starts at $0; the `verify` answer has links that unlock the one-time $10 credit (link GitHub, or
-save a card with no charge). Then set the key:
+An email sign-up starts at $0. Add a card to start (no charge now). It also unlocks your $10 starter credit. The
+`verify` answer has the link. Then set the key:
 
 ```sh
 export BLINK_SANDBOX_API_KEY=odr_sk_...

@@ -1677,13 +1677,22 @@ def _epoch(iso: str) -> float:
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
 
 
+def _fork_size(child: Dict[str, Any], fallback: str) -> str:
+    image = child.get("image")
+    template = image.removeprefix("template:") if isinstance(image, str) and image.startswith("template:") else ""
+    for value in (child.get("size"), child.get("template"), template, fallback):
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
+
+
 def _host_info(r: Dict[str, Any], template: str, t0: float, forked_from: Optional[str] = None) -> SandboxInfo:
     timings = dict(r.get("timings") or {})
     timings.update({"readyMs": r.get("readyMs", 0), "serverMs": r.get("serverMs", 0), "clientMs": (time.time() - t0) * 1000})
     return SandboxInfo(
         id=r["id"],
         status="running",
-        size="",
+        size=_fork_size(r, template) if forked_from is not None else "",
         image=f"template:{template}",
         timings=timings,
         expires_at=r.get("expiresAt", ""),
@@ -3178,6 +3187,7 @@ class Sandbox:
                           headers={"Idempotency-Key": idem_key}, idempotent=True)
         child_masker = self._masker.clone() if (copy_secrets and not self._masker.empty) else None
         info = self._c._mask_info(SandboxInfo.from_json(d), child_masker)
+        info.size = _fork_size(info.raw, self.info.size)
         if child_masker:
             self._c._register_sandbox_secrets(info.id, child_masker)
         return Sandbox(self._c, info, masker=child_masker)
@@ -4597,6 +4607,7 @@ class AsyncSandbox:
             "POST", f"/v1/sandboxes/{self.id}/fork", json_body=body,
             headers={"Idempotency-Key": idem_key}, idempotent=True,
         )), child_masker)
+        info.size = _fork_size(info.raw, self.info.size)
         if child_masker:
             self._c._register_sandbox_secrets(info.id, child_masker)
         return AsyncSandbox(self._c, info, masker=child_masker)

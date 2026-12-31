@@ -140,7 +140,7 @@ function expected() {
   const prevSdk = sdk.name;
   sdk.name = cfg.npm.sdk;
   sdk.version = cfg.version;
-  sdk.description = `${cfg.product} runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second (sandboxes with no minimum, CI jobs with a 60-second minimum per job). The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the ${cfg.binary} CLI.`;
+  sdk.description = `${cfg.product} runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second. The TypeScript SDK (Sandbox.create, commands, files, terminals, templates) and the ${cfg.binary} CLI.`;
   sdk.repository = repository("sdk/typescript");
   Object.assign(sdk, links());
   sdk.bin = { [cfg.binary]: `bin/${cfg.binary}.cjs` };
@@ -168,7 +168,7 @@ function expected() {
     .replace(/^version = ".*"$/m, `version = "${cfg.version}"`)
     .replace(
       /^description = ".*"$/m,
-      `description = "${cfg.product} runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second (sandboxes with no minimum, CI jobs with a 60-second minimum per job). The Python SDK: Sandbox.create, commands, files, terminals, templates, and the ${cfg.binary} CLI."`,
+      `description = "${cfg.product} runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second. The Python SDK: Sandbox.create, commands, files, terminals, templates, and the ${cfg.binary} CLI."`,
     )
     .replace(
       /^authors = \[\{ name = ".*?", email = ".*?" \}\]$/m,
