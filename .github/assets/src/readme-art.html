@@ -110,7 +110,7 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
   </div>
   <div class="right">
     <div class="stat"><div class="n">67%</div><div class="l"><b>less per CI minute</b><span>vs GitHub-hosted, same size</span></div></div>
-    <div class="stat"><div class="n">57%</div><div class="l"><b>less per sandbox hour</b><span>vs E2B and Daytona list price</span></div></div>
+    <div class="stat"><div class="n">41%</div><div class="l"><b>less per sandbox hour</b><span>vs E2B and Daytona list price</span></div></div>
   </div>
 </div>
 
@@ -156,8 +156,8 @@ body{background:transparent;font-family:Inter,system-ui,sans-serif;color:var(--i
   <p class="foot">BlinkVM rates from blinkvm.dev/pricing; GitHub list rates for its Linux runner with the same vCPU count, billed per minute and rounded up. Native arm64 runners are 67&ndash;68% less too.</p>
 </div>
 <script>
-const lines=[["BlinkVM","$0.0576",0.0576,true],["E2B","$0.1332",0.1332,false],["Daytona","$0.1332",0.1332,false]];
-document.getElementById("rows").innerHTML=lines.map(([n,label,v,us])=>`<div class="prow"><div class="pname">${n}</div><div class="pbar"><div class="bar ${us?"us":"them"}" style="width:${(v/0.1332*80).toFixed(1)}%"><span>${label}/hour</span></div></div></div>`).join("")+`<div class="psave">57% less than E2B and Daytona</div>`;
+const lines=[["BlinkVM","$0.0792",0.0792,true],["E2B","$0.1332",0.1332,false],["Daytona","$0.1332",0.1332,false]];
+document.getElementById("rows").innerHTML=lines.map(([n,label,v,us])=>`<div class="prow"><div class="pname">${n}</div><div class="pbar"><div class="bar ${us?"us":"them"}" style="width:${(v/0.1332*80).toFixed(1)}%"><span>${label}/hour</span></div></div></div>`).join("")+`<div class="psave">41% less than E2B and Daytona</div>`;
 const ci=[["blink","2 vCPU",0.002,0.006],["blink-4vcpu","4 vCPU",0.004,0.012],["blink-8vcpu","8 vCPU",0.0073,0.022],["blink-16vcpu","16 vCPU",0.014,0.042]];
 document.getElementById("cirows").innerHTML=ci.map(([l,v,us,them])=>{const w=x=>(x/0.042*78).toFixed(1)+"%";return `<div class="row"><div class="name"><code>${l}</code><small>${v}</small></div><div class="bars"><div class="bar us" style="width:${w(us)}"><span>$${us}/min</span></div><div class="bar them" style="width:${w(them)}"><span>$${them}/min</span></div></div><div class="x">$${((them-us)*1000).toFixed(2).replace(/\.00$/,"")}<small>saved per 1,000 min</small></div></div>`}).join("");
 if(location.hash==="#dark")document.body.classList.add("dark");
