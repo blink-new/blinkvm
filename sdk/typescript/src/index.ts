@@ -5298,6 +5298,16 @@ export class SandboxClient {
   };
 }
 
+function forkSize(child: { size?: unknown; template?: unknown; image?: unknown }, fallback: string): string {
+  const image = child.image;
+  const template =
+    typeof image === "string" && image.startsWith("template:") ? image.slice("template:".length) : "";
+  for (const value of [child.size, child.template, template, fallback]) {
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return "";
+}
+
 /** One sandbox. Data-plane calls go direct inside the VPC, through the controller otherwise. */
 export class Sandbox {
   private directOk: boolean | undefined;
@@ -6566,6 +6576,7 @@ export class Sandbox {
       const r = await this.onHost<{
         id: string;
         template?: string;
+        size?: string;
         forkedFrom?: string;
         readyMs?: number;
         serverMs?: number;
@@ -6582,7 +6593,7 @@ export class Sandbox {
       const info: SandboxInfo = {
         id: r.id,
         status: "running",
-        size: template || this.info.size,
+        size: forkSize(r, template || this.info.size),
         image: template ? `template:${template}` : this.info.image,
         labels: {},
         metadata: {},
@@ -6620,6 +6631,7 @@ export class Sandbox {
       },
       key,
     );
+    rawInfo.size = forkSize(rawInfo, this.info.size);
     const info = this.client._maskInfo(rawInfo, childMasker);
     if (childMasker) this.client._registerSandboxSecrets(info.id, childMasker);
     await this.client._rememberEdgeRead(info, key);

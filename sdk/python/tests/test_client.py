@@ -424,7 +424,7 @@ def fake_host(req: httpx.Request) -> httpx.Response:
     if req.url.path == "/v1/sandboxes" and req.method == "GET":
         return httpx.Response(200, json={"sandboxes": []})
     if req.url.path == "/v1/sandboxes":
-        return httpx.Response(201, json={"id": "vm_1", "readyMs": 0.5, "serverMs": 0.6})
+        return httpx.Response(201, json={"id": "vm_1", "size": "small-x64", "readyMs": 0.5, "serverMs": 0.6})
     if req.url.path.endswith("/exec"):
         # The relay's exec body and answer: an argument list stays a list.
         assert json.loads(req.content)["cmd"] == ["echo", "a b"]
@@ -442,6 +442,7 @@ def test_template_sandbox_runs_on_the_first_host_that_answers():
     pin(c)
     s = c.create(template="python")
     assert (s.path, s.id) == ("host", "vm_1")
+    assert s.info.size == ""
     assert s.exec(["echo", "a b"]).stdout == "a b\n"
     # Files go to the host too, in the relay's shapes.
     s.files.write("/a", "x")
@@ -487,7 +488,37 @@ def test_host_create_gets_an_hour_by_default_and_unserved_calls_fail_before_send
     c.close()
 
 
-def test_direct_host_fork_sync_and_async():
+FORK_SIZES = [
+    ({"size": "small-x64"}, "small-x64"),
+    ({}, "python"),
+    ({"size": ""}, "python"),
+    ({"size": None}, "python"),
+    ({"size": 42}, "python"),
+]
+
+
+@pytest.mark.parametrize("answer, expected_size", FORK_SIZES)
+def test_controller_fork_size_sync_and_async(answer, expected_size):
+    def handler(req):
+        if req.url.path.endswith("/fork"):
+            return httpx.Response(201, json={"id": "child", "status": "running", "image": "template:python", **answer})
+        return httpx.Response(200, json=INFO)
+
+    c = client(handler)
+    assert c.get("sbx_abc").fork().info.size == expected_size
+    c.close()
+
+    async def run():
+        ac = AsyncSandboxClient("https://c.example", "odr_sk_t", transport=httpx.MockTransport(handler))
+        parent = await ac.get("sbx_abc")
+        assert (await parent.fork()).info.size == expected_size
+        await ac.aclose()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("answer, expected_size", FORK_SIZES)
+def test_direct_host_fork_sync_and_async(answer, expected_size):
     seen: list = []
     fork_bodies: list = []
 
@@ -499,6 +530,7 @@ def test_direct_host_fork_sync_and_async():
         if req.url.path == "/v1/sandboxes/h1-parent01/fork" and req.method == "POST":
             fork_bodies.append(json.loads(req.content))
             return httpx.Response(201, json={
+                **answer,
                 "id": "h1-child002",
                 "template": "python",
                 "from": "fork",
@@ -516,6 +548,7 @@ def test_direct_host_fork_sync_and_async():
     assert parent.path == "host"
     default_child = parent.fork()
     assert default_child.path == "host"
+    assert default_child.info.size == expected_size
     assert default_child.info.forked_from == "h1-parent01"
     child = parent.fork(ttl_seconds=300, idle_seconds=120, env={"ROLE": "worker"})
     assert child.path == "host"
@@ -542,6 +575,7 @@ def test_direct_host_fork_sync_and_async():
         assert ap.path == "host"
         adefault = await ap.fork()
         assert adefault.path == "host"
+        assert adefault.info.size == expected_size
         achild = await ap.fork(ttl_seconds=120, idle_seconds=60, env={"ASYNC": "1"})
         assert achild.path == "host"
         assert achild.id == "h1-child002"

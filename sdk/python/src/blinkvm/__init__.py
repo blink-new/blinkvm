@@ -1,4 +1,4 @@
-"""BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second (sandboxes with no minimum, CI jobs with a 60-second minimum per job).
+"""BlinkVM runs AI-agent sandboxes and GitHub Actions CI jobs on fresh Linux VMs, billed per second.
 
     from blinkvm import Sandbox
 
@@ -127,4 +127,4 @@ try:
 
     __version__ = _version("blinkvm")
 except Exception:  # noqa: BLE001 - run from source
-    __version__ = "1.0.9"
+    __version__ = "1.0.10"
