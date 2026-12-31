@@ -100,7 +100,7 @@ grants and open terminals or streams
   token so `fork` and `snapshot` are enabled. Ignored when a user-supplied scoped token is passed.
 - `SANDBOX_ID`: a sandbox the tools use when a call names none (a single-sandbox scoped token also defaults to its
   sandbox automatically).
-- `SANDBOX_DEFAULTS`: JSON create options, for example `{"size":"medium","network":{"mode":"none"}}`. Any `secrets`
+- `SANDBOX_DEFAULTS`: JSON create options, for example `{"size":"small-x64","network":{"mode":"none"}}`. Any `secrets`
   configured here or passed to `create`/`run` are masked as `[REDACTED]` in all MCP tool responses and errors.
 - `SANDBOX_DIRECT_DATA_PLANE`: `never` keeps every sandbox on the controller's relay; `always` fails instead of
   relaying.

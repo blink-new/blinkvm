@@ -703,7 +703,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
             type: "string",
             description: "Local folder (on this machine) to copy to /work first; the command then runs there",
           },
-          size: { type: "string", description: "small, medium, large (arm64) or -x64 variants" },
+          size: { type: "string", description: "A size from GET /v1/sizes, such as small-x64" },
           image: {
             type: "string",
             description: "Container image, e.g. python:3.12, node:22, or template:<name>",
@@ -751,7 +751,7 @@ function createMcpHandler(opts: { allowFork?: boolean } = {}) {
       inputSchema: {
         type: "object",
         properties: {
-          size: { type: "string", description: "small, medium, large (arm64) or -x64 variants" },
+          size: { type: "string", description: "A size from GET /v1/sizes, such as small-x64" },
           image: {
             type: "string",
             description: "Container image, e.g. python:3.12, node:22, or template:<name>",

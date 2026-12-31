@@ -125,7 +125,7 @@ Pass `user` to choose, such as
 - **Network:** `allow_internet_access=False`, `network={"deny_out": [ALL_TRAFFIC], "allow_out": ["api.example.com"]}`,
   `update_network()`.
 - **Templates in code:** `Template().from_image("python:3.12").apt_install(["git"]).copy("app", "/app")
-  .start_command("python -m app", wait_for_port(8000))`, then `Template.build(t, "my-app", cpu_count=2, memory_mb=4096)`;
+  .start_command("python -m app", wait_for_port(8000))`, then `Template.build(t, "my-app", cpu_count=2, memory_mb=2048)`;
   versions with `Template.list_builds`, publish with `Template.publish`.
 - **Code interpreter:** `sbx.run_code("df.describe()")` on the `code-interpreter-v1` template returns text, HTML and
   charts.

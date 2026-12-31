@@ -131,7 +131,7 @@ modules from `require`); on older Node 22 releases, use `await import("@blinkdot
 - **Network:** `allowInternetAccess: false`, `network: { denyOut: [ALL_TRAFFIC], allowOut: ["api.example.com"] }`,
   `updateNetwork()`.
 - **Templates in code:** `Template().fromImage("node:22").aptInstall(["git"]).copy("app", "/app").startCommand("npm start",
-  waitForPort(3000))`, then `Template.build(t, "my-app", { cpuCount: 2, memoryMB: 4096 })`; versions with
+  waitForPort(3000))`, then `Template.build(t, "my-app", { cpuCount: 2, memoryMB: 2048 })`; versions with
   `Template.listBuilds`, publish with `Template.publish`.
 - **Code interpreter:** `sandbox.runCode("df.describe()")` on the `code-interpreter-v1` template returns text, HTML and
   charts; `execution.text` is the text of the cell's value.
