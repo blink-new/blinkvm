@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "llama-index-tools-blinkvm"
+version = "0.1.0"
+description = "BlinkVM sandbox tools for LlamaIndex agents: run code, shell commands and file edits in a Linux microVM."
+license = { text = "MIT" }
+readme = "README.md"
+authors = [{ name = "BlinkVM", email = "support@blinkvm.dev" }]
+maintainers = [{ name = "BlinkVM", email = "support@blinkvm.dev" }]
+requires-python = ">=3.11,<4.0"
+keywords = ["llama-index", "llamaindex", "tools", "sandbox", "code-interpreter", "microvm", "blinkvm"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "llama-index-core>=0.13.0,<0.15",
+    "blinkvm>=1.0.4,<2.0.0",
+]
+
+[project.urls]
+Homepage = "https://blinkvm.dev"
+Repository = "https://github.com/blink-new/blinkvm/tree/main/integrations/llama-index"
+Documentation = "https://github.com/blink-new/blinkvm/tree/main/integrations/llama-index#readme"
+
+[dependency-groups]
+test = [
+    "pytest>=9.1.1,<10.0.0",
+    "pytest-asyncio>=1.4.0",
+    "pytest-timeout>=2.4.0,<3.0.0",
+    "ruff>=0.15.20,<0.16.0",
+]
+
+[tool.hatch.build.targets.wheel]
+include = ["llama_index/"]
+
+[tool.hatch.build.targets.sdist]
+include = ["llama_index/", "README.md", "LICENSE"]
+
+[tool.llamahub]
+contains_example = false
+import_path = "llama_index.tools.blinkvm"
+
+[tool.llamahub.class_authors]
+BlinkVMToolSpec = "blink-new"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "D"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["llama_index.tools.blinkvm"]
+known-third-party = ["blinkvm", "llama_index.core"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["D"]
+"examples/**/*.py" = ["D"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --durations=5"
+testpaths = ["tests"]
+asyncio_mode = "auto"
