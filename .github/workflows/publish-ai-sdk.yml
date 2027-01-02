@@ -1,0 +1,32 @@
+# Publishes @blinkdotnew/blinkvm-ai-sdk (integrations/ai-sdk) to npm with trusted publishing (OIDC); no npm token is stored.
+# Trigger: push a tag like ai-sdk-v0.1.1. The tag's version must match integrations/ai-sdk/package.json.
+# Trusted publisher on npm: this repository, this file, no environment.
+name: Publish blinkvm-ai-sdk
+
+on:
+  push:
+    tags: ['ai-sdk-v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/ai-sdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Check the tag matches the package version
+        run: test "ai-sdk-v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm publish --access public --provenance

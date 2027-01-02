@@ -1,0 +1,54 @@
+{
+  "name": "@blinkdotnew/blinkvm-ai-sdk",
+  "version": "0.1.0",
+  "description": "BlinkVM sandbox tools for the Vercel AI SDK: run code, run commands, read and write files in a Linux microVM.",
+  "license": "MIT",
+  "author": "1Flow, Inc. <support@blinkvm.dev>",
+  "homepage": "https://github.com/blink-new/blinkvm/tree/main/integrations/ai-sdk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blink-new/blinkvm.git",
+    "directory": "integrations/ai-sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/blink-new/blinkvm/issues",
+    "email": "support@blinkvm.dev"
+  },
+  "keywords": ["ai", "ai-sdk", "vercel-ai-sdk", "tools", "sandbox", "code-execution", "microvm", "blinkvm", "ai-agents"],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/unit.test.ts",
+    "test:live": "vitest run test/live.test.ts"
+  },
+  "dependencies": {
+    "@blinkdotnew/blinkvm": "^1.0.4"
+  },
+  "peerDependencies": {
+    "ai": ">=7.0.0 <8.0.0",
+    "zod": "^3.25.76 || ^4.1.8"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "4.0.43",
+    "@ai-sdk/tool-bash": "2.0.14",
+    "@types/node": "^22.0.0",
+    "ai": "7.1.14",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "zod": "^4.1.8"
+  }
+}
