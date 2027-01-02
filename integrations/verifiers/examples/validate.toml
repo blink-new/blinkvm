@@ -1,0 +1,11 @@
+# Scores each file-sum task's gold answer (1.0) and an untouched workspace (0.0) in BlinkVM sandboxes. No model.
+#   uv pip install verifiers-blinkvm -e examples/file_sum
+#   export BLINK_SANDBOX_API_KEY=odr_...
+#   vf-validate @ examples/validate.toml
+[taskset]
+id = "file-sum"
+
+[runtime]
+type = "custom"
+import_path = "verifiers_blinkvm.BlinkVMBackend"
+lifetime = 900
